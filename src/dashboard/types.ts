@@ -6,8 +6,6 @@ export type ContextAction = 'open-new-tab' | 'pin' | 'add-to-favorites' | 'edit'
 export type Unsubscribe = () => void;
 
 export type StartupData = {
-  bookmarks: BookmarkItem[];
-  folders: Folder[];
   settings: DashboardSettings;
   favorites: BookmarkItem[];
   pinnedIds: string[];

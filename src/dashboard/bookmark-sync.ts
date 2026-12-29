@@ -12,13 +12,16 @@ const RELOAD_DELAY_MS = 150;
  * Chrome's bookmark manager, another tab or another extension show up
  * without reloading the page.
  */
-export function syncBrowserBookmarks(): Unsubscribe {
+export function syncBrowserBookmarks(initialBookmarks: Promise<void>): Unsubscribe {
   let latestReload = 0;
 
   const reload = async (): Promise<void> => {
     const reloadId = ++latestReload;
 
     try {
+      // An event may arrive during startup. Apply the initial snapshot first.
+      await initialBookmarks;
+      if (reloadId !== latestReload) return;
       const { bookmarks, folders } = await bookmarkService.readBrowserBookmarks();
       // A newer reload has started; let that one apply its fresher result.
       if (reloadId !== latestReload) return;

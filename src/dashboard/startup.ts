@@ -18,16 +18,21 @@ import { syncBrowserBookmarks } from './bookmark-sync';
 import { bindDashboardEvents } from './events';
 import { settingsPreview } from './settings-preview';
 import { GRID_BREAKPOINTS } from './items';
-import { applyAppearance, renderDashboard, scheduleSectionsRender as scheduleSections } from './render';
+import { applyAppearance, finishLoadingBookmarks, renderDashboard, scheduleSectionsRender as scheduleSections } from './render';
 import type { StartupData, Unsubscribe } from './types';
 
 export async function initDashboard(appRoot: HTMLElement): Promise<void> {
   const startupData = await loadStartupData();
+  // Chrome can queue storage responses behind a large getTree response.
+  // Start that read now so it overlaps building the interactive shell.
+  const initialBookmarks = bookmarkService.getDashboardBookmarks().then((data) => {
+    state.init(data);
+    finishLoadingBookmarks(appRoot);
+  });
+  syncBrowserBookmarks(initialBookmarks);
 
   state.init({
-    bookmarks: startupData.bookmarks,
     favorites: startupData.favorites,
-    folders: startupData.folders,
     pinnedIds: startupData.pinnedIds,
     activeFolderId: '',
     recentlyVisited: startupData.recentlyVisited,
@@ -38,16 +43,15 @@ export async function initDashboard(appRoot: HTMLElement): Promise<void> {
   renderDashboard(appRoot);
   bindDashboardEvents(appRoot);
   void subscribeState(appRoot);
-  syncBrowserBookmarks();
   watchGridBreakpoints(appRoot);
   void hydrateWallpaper(startupData.settings, startupData.legacyWallpaperUrl).catch((error: unknown) => {
     console.error('Failed to hydrate wallpaper.', error);
   });
+  await initialBookmarks;
 }
 
 async function loadStartupData(): Promise<StartupData> {
-  const [{ bookmarks, folders }, savedSettings, savedFavorites, savedPinnedIds, savedRecentlyVisited] = await Promise.all([
-    bookmarkService.getDashboardBookmarks(),
+  const [savedSettings, savedFavorites, savedPinnedIds, savedRecentlyVisited] = await Promise.all([
     storage.get<unknown>(APP_CONFIG.STORAGE_KEYS.SETTINGS, APP_CONFIG.DEFAULTS.settings),
     storage.get<unknown>(APP_CONFIG.STORAGE_KEYS.FAVORITES, []),
     storage.get<unknown>(APP_CONFIG.STORAGE_KEYS.PINNED, []),
@@ -58,8 +62,6 @@ async function loadStartupData(): Promise<StartupData> {
   const settings = sanitizeSettings({ ...(isRecord(savedSettings) ? savedSettings : {}), wallpaperUrl: legacyWallpaperUrl });
 
   return {
-    bookmarks,
-    folders,
     settings,
     favorites: sanitizeFavorites(asArray(savedFavorites)),
     pinnedIds: asArray(savedPinnedIds).filter(isString),
