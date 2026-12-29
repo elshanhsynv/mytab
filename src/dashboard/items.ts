@@ -48,9 +48,27 @@ export function getSortedBookmarks({ bookmarks, folders, pinnedIds }: Readonly<A
   const cached = bookmarkOrder.get(bookmarks);
   if (cached && cached.folders === folders && cached.pinnedIds === pinnedIds) return cached.sorted;
 
-  const sorted = sortLauncherItems(bookmarks, pinnedIds, folders);
+  const sorted = !pinnedIds.length && inFolderOrder(bookmarks, folders)
+    ? bookmarks
+    : sortLauncherItems(bookmarks, pinnedIds, folders);
   bookmarkOrder.set(bookmarks, { folders, pinnedIds, sorted });
   return sorted;
+}
+
+// A fresh browser read already follows folder order. Local edits can append
+// a bookmark or change its order without moving it, so check both before
+// skipping the sort. Loose bookmarks also take the normal sort path.
+function inFolderOrder(bookmarks: BookmarkItem[], folders: Folder[]): boolean {
+  let index = 0;
+  for (const folder of folders) {
+    let previous = -Infinity;
+    for (const item of folder.items) {
+      const order = item.order ?? 0;
+      if (item !== bookmarks[index++] || item.folderId !== folder.id || order < previous) return false;
+      previous = order;
+    }
+  }
+  return index === bookmarks.length;
 }
 
 /**

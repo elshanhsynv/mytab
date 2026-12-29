@@ -28,13 +28,17 @@ async function readBrowserBookmarks(): Promise<{ bookmarks: BookmarkItem[]; fold
 
   const tree = await chrome.bookmarks.getTree();
   const folders: Folder[] = [];
-  const looseBookmarks: BookmarkItem[] = [];
+  const bookmarks: BookmarkItem[] = [];
 
   for (const root of tree) {
-    walk(root.children ?? [], folders, looseBookmarks);
+    walk(root.children ?? [], folders, bookmarks);
   }
 
-  const bookmarks = [...looseBookmarks, ...folders.flatMap((folder) => folder.items)];
+  // Keep loose bookmarks first and each folder together, even when a nested
+  // folder appears between two bookmarks in its parent.
+  for (const folder of folders) {
+    for (const item of folder.items) bookmarks.push(item);
+  }
   return { bookmarks, folders };
 }
 
