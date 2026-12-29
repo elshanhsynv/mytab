@@ -46,6 +46,18 @@ let pendingSectionsFrame = 0;
 // pin just reshuffles the tiles on the same screen.
 let lastSectionsScreen = "";
 let animateNextSections = false;
+let loadingBookmarks = true;
+
+// The empty Favorites welcome panel includes the Chrome bookmark count.
+function needsBookmarks(current: Readonly<AppState>): boolean {
+    return current.settings.dashboardView !== "favorites" ||
+        (!current.favorites.length && !current.searchQuery.trim());
+}
+
+export function finishLoadingBookmarks(appRoot: HTMLElement): void {
+    loadingBookmarks = false;
+    if (needsBookmarks(state.getState())) renderSections(appRoot);
+}
 
 export function renderDashboard(appRoot: HTMLElement): void {
     const settings = state.get("settings");
@@ -86,9 +98,16 @@ export function renderSections(appRoot: HTMLElement): void {
     );
     if (!content) return;
 
+    const current = state.getState();
+    if (loadingBookmarks && needsBookmarks(current)) {
+        content.setAttribute("aria-busy", "true");
+        content.replaceChildren(createViewSwitch(current.settings.dashboardView));
+        return;
+    }
+    content.removeAttribute("aria-busy");
+
     const controller = new AbortController();
     sectionsController = controller;
-    const current = state.getState();
     resetPaginationForQuery(current.searchQuery);
     const visibleData = getVisibleDashboardData(current);
     const screen = `${visibleData.settings.dashboardView}:${current.activeFolderId}`;
