@@ -32,6 +32,7 @@ interface ChromeGlobal {
   };
   bookmarks?: {
     getTree(): Promise<ChromeBookmarkNode[]>;
+    getChildren(id: string): Promise<ChromeBookmarkNode[]>;
     update(id: string, changes: ChromeBookmarkChanges): Promise<ChromeBookmarkNode>;
     remove(id: string): Promise<void>;
     create(bookmark: { parentId?: string; index?: number; title?: string; url?: string }): Promise<ChromeBookmarkNode>;
