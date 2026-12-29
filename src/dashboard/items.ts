@@ -69,10 +69,3 @@ export function withPinnedFlags(bookmarks: BookmarkItem[], pinnedIds: string[]):
   const pinned = new Set(pinnedIds);
   return bookmarks.map((bookmark) => ({ ...bookmark, pinned: pinned.has(bookmark.id) }));
 }
-
-export function applyPinsToFolders(folders: Folder[], pinnedIds: string[]): Folder[] {
-  return folders.map((folder) => ({
-    ...folder,
-    items: withPinnedFlags(folder.items, pinnedIds),
-  }));
-}

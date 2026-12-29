@@ -2,7 +2,6 @@ import { state } from '../core/state';
 import { bookmarkService } from '../services/bookmarks';
 import type { BookmarkItem, Folder } from '../types';
 import { debounce } from '../utils/debounce';
-import { applyPinsToFolders } from './items';
 import type { Unsubscribe } from './types';
 
 /** Bookmark events often arrive in bursts (moving a folder, an undo), so wait for them to settle. */
@@ -56,7 +55,7 @@ function applyBrowserBookmarks(
   if (keptRecent.length !== recent.length) state.set('recentlyVisited', keptRecent);
 
   state.set('bookmarks', bookmarks);
-  state.set('folders', applyPinsToFolders(folders, pinnedIds));
+  state.set('folders', folders);
 
   // Leave a folder that no longer exists.
   const activeFolderId = state.get('activeFolderId');

@@ -17,7 +17,7 @@ import { hydrateWallpaper } from './actions';
 import { syncBrowserBookmarks } from './bookmark-sync';
 import { bindDashboardEvents } from './events';
 import { settingsPreview } from './settings-preview';
-import { applyPinsToFolders, GRID_BREAKPOINTS } from './items';
+import { GRID_BREAKPOINTS } from './items';
 import { applyAppearance, renderDashboard, scheduleSectionsRender as scheduleSections } from './render';
 import type { StartupData, Unsubscribe } from './types';
 
@@ -27,7 +27,7 @@ export async function initDashboard(appRoot: HTMLElement): Promise<void> {
   state.init({
     bookmarks: startupData.bookmarks,
     favorites: startupData.favorites,
-    folders: applyPinsToFolders(startupData.folders, startupData.pinnedIds),
+    folders: startupData.folders,
     pinnedIds: startupData.pinnedIds,
     activeFolderId: '',
     recentlyVisited: startupData.recentlyVisited,
