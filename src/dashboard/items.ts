@@ -48,8 +48,8 @@ export function getSortedBookmarks({ bookmarks, folders, pinnedIds }: Readonly<A
   const cached = bookmarkOrder.get(bookmarks);
   if (cached && cached.folders === folders && cached.pinnedIds === pinnedIds) return cached.sorted;
 
-  const sorted = inFolderOrder(bookmarks, folders)
-    ? pinsFirst(bookmarks, pinnedIds)
+  const sorted = !pinnedIds.length && inFolderOrder(bookmarks, folders)
+    ? bookmarks
     : sortLauncherItems(bookmarks, pinnedIds, folders);
   bookmarkOrder.set(bookmarks, { folders, pinnedIds, sorted });
   return sorted;
@@ -69,18 +69,6 @@ function inFolderOrder(bookmarks: BookmarkItem[], folders: Folder[]): boolean {
     }
   }
   return index === bookmarks.length;
-}
-
-function pinsFirst(bookmarks: BookmarkItem[], pinnedIds: string[]): BookmarkItem[] {
-  if (!pinnedIds.length) return bookmarks;
-  const pinned = new Set(pinnedIds);
-  const first: BookmarkItem[] = [];
-  const rest: BookmarkItem[] = [];
-  for (const item of bookmarks) {
-    if (pinned.has(item.id)) first.push(item);
-    else rest.push(item);
-  }
-  return first.length ? first.concat(rest) : bookmarks;
 }
 
 /**
