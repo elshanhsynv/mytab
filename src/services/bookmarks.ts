@@ -129,9 +129,9 @@ async function createBookmark(bookmark: NewBookmark): Promise<string> {
 async function createFolder(title: string): Promise<string> {
   if (!isExtension || !chrome?.bookmarks) return localId('folder');
 
-  // The tree's first top-level folder is the bookmarks bar.
-  const [root] = await chrome.bookmarks.getTree();
-  const bookmarksBar = root?.children?.find((node) => !node.url);
+  // Chrome's root is "0". Only its immediate children are needed to find the bar.
+  const roots = await chrome.bookmarks.getChildren('0');
+  const bookmarksBar = roots.find((node) => !node.url);
   if (!bookmarksBar) throw new Error('Could not find the bookmarks bar.');
 
   const node = await chrome.bookmarks.create({ parentId: bookmarksBar.id, title });
