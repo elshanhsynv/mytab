@@ -22,6 +22,7 @@ import { getPageWindow, type PageWindow } from "../utils/pagination";
 import {
     getDashboardFolders,
     getGridPageSize,
+    getSortedBookmarks,
     sortLauncherItems,
     withPinnedFlags,
 } from "./items";
@@ -102,6 +103,7 @@ export function renderSections(appRoot: HTMLElement): void {
             renderFoldersView(
                 {
                     folders: visibleData.folders,
+                    pinnedIds: current.pinnedIds,
                     activeFolderId: current.activeFolderId,
                     density: visibleData.settings.cardDensity,
                     columns: visibleData.settings.gridColumns,
@@ -193,26 +195,13 @@ function getVisibleDashboardData(
 ): VisibleDashboardData {
     const settings = current.settings;
     const view = settings.dashboardView;
-    // Only filter the list the current view shows, and filter before copying
-    // items to add pin flags so a search touches as few items as possible.
-    const visible = (items: AppState["bookmarks"]) =>
-        withPinnedFlags(
-            bookmarkService.search(items, current.searchQuery),
-            current.pinnedIds,
-        );
-    const favorites = view === "favorites" ? visible(current.favorites) : [];
-    const bookmarks = view === "bookmarks" ? visible(current.bookmarks) : [];
-    const folders =
-        view === "folders"
-            ? getDashboardFolders(
-                  current,
-                  new Set(
-                      bookmarkService
-                          .search(current.bookmarks, current.searchQuery)
-                          .map((item) => item.id),
-                  ),
-              )
-            : [];
+    const favorites = view === "favorites"
+        ? bookmarkService.search(current.favorites, current.searchQuery)
+        : [];
+    const bookmarks = view === "bookmarks"
+        ? bookmarkService.search(getSortedBookmarks(current), current.searchQuery)
+        : [];
+    const folders = view === "folders" ? getDashboardFolders(current) : [];
 
     return {
         settings,
@@ -244,7 +233,7 @@ function renderFavoritesView(
         data.itemsPerPage,
     );
     const grid = createBookmarkGrid(
-        sites.slice(page.start, Math.min(page.end, sites.length)),
+        withPinnedFlags(sites.slice(page.start, page.end), current.pinnedIds),
         gridClass(data.settings.cardDensity),
         data.settings.cardDensity,
         data.settings.gridColumns,
@@ -280,19 +269,14 @@ function renderBookmarksView(
     current: Readonly<AppState>,
     signal: AbortSignal,
 ): HTMLElement {
-    // All folders, not data.folders, which is only filled in the Folders view.
-    const sites = sortLauncherItems(
-        data.bookmarks,
-        current.pinnedIds,
-        current.folders,
-    );
+    const sites = data.bookmarks;
     const page = getDashboardPageWindow(
         "bookmarks",
         sites.length,
         data.itemsPerPage,
     );
     const grid = createBookmarkGrid(
-        sites.slice(page.start, page.end),
+        withPinnedFlags(sites.slice(page.start, page.end), current.pinnedIds),
         gridClass(data.settings.cardDensity),
         data.settings.cardDensity,
         data.settings.gridColumns,
