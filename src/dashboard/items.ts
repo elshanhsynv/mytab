@@ -1,4 +1,5 @@
 import type { AppState, BookmarkItem, Folder } from '../types';
+import { bookmarkService } from '../services/bookmarks';
 import { clampGridColumns, clampGridRows } from '../utils/dashboard-data';
 
 /**
@@ -27,15 +28,29 @@ export function getDashboardItems(current: Pick<AppState, 'bookmarks' | 'favorit
   return [...current.favorites, ...current.bookmarks];
 }
 
-export function getDashboardFolders(current: Readonly<AppState>, visibleBookmarkIds: Set<string>): Folder[] {
-  return current.folders
-    .map((folder) => ({
-      ...folder,
-      items: withPinnedFlags(folder.items.filter((item) => visibleBookmarkIds.has(item.id)), current.pinnedIds),
-    }))
-    // Empty folders stay visible so bookmarks can be added to them, but are
-    // hidden while searching, where they can't match.
-    .filter((folder) => folder.items.length > 0 || !current.searchQuery.trim());
+export function getDashboardFolders({ folders, searchQuery }: Readonly<AppState>): Folder[] {
+  // Empty folders stay visible so bookmarks can be added outside a search.
+  if (!searchQuery.trim()) return folders;
+  return folders
+    .map((folder) => ({ ...folder, items: bookmarkService.search(folder.items, searchQuery) }))
+    .filter((folder) => folder.items.length > 0);
+}
+
+// Edits and sync replace these arrays. Keep the sorted references only for
+// the lifetime of the source list, even if the user switches views.
+const bookmarkOrder = new WeakMap<BookmarkItem[], {
+  folders: Folder[];
+  pinnedIds: string[];
+  sorted: BookmarkItem[];
+}>();
+
+export function getSortedBookmarks({ bookmarks, folders, pinnedIds }: Readonly<AppState>): BookmarkItem[] {
+  const cached = bookmarkOrder.get(bookmarks);
+  if (cached && cached.folders === folders && cached.pinnedIds === pinnedIds) return cached.sorted;
+
+  const sorted = sortLauncherItems(bookmarks, pinnedIds, folders);
+  bookmarkOrder.set(bookmarks, { folders, pinnedIds, sorted });
+  return sorted;
 }
 
 /**

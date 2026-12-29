@@ -1,5 +1,6 @@
 import type { CardDensity } from "../dashboard/types";
 import type { Folder } from "../types";
+import { withPinnedFlags } from "../dashboard/items";
 import { createAddFavoriteCard } from "./add-favorite-card";
 import { asListItem, createBookmarkGrid, MAX_STAGGER_INDEX } from "./bookmark-grid";
 import { createFolderCard, createNewFolderCard } from "./folder-card";
@@ -10,6 +11,7 @@ import { getPageWindow } from "../utils/pagination";
 
 type FolderViewOptions = {
     folders: Folder[];
+    pinnedIds: string[];
     activeFolderId: string;
     density: CardDensity;
     columns: number;
@@ -37,6 +39,7 @@ const styles = {
 export function renderFoldersView(
     {
         folders,
+        pinnedIds,
         activeFolderId,
         density,
         columns,
@@ -60,7 +63,7 @@ export function renderFoldersView(
         );
         fragment.append(createFolderHeader(activeFolder.title));
         const grid = createBookmarkGrid(
-            items.slice(page.start, Math.min(page.end, items.length)),
+            withPinnedFlags(items.slice(page.start, page.end), pinnedIds),
             gridClass(density),
             density,
             columns,
