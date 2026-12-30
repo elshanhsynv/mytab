@@ -56,7 +56,16 @@ function needsBookmarks(current: Readonly<AppState>): boolean {
 
 export function finishLoadingBookmarks(appRoot: HTMLElement): void {
     loadingBookmarks = false;
-    if (needsBookmarks(state.getState())) renderSections(appRoot);
+    const current = state.getState();
+    if (!needsBookmarks(current)) return;
+
+    // The initial grid can arrive during the search bar's debounce window.
+    // Use the live query now so we don't render an obsolete page first.
+    const input = appRoot.querySelector<HTMLInputElement>('[role="search"] input[type="search"]');
+    if (input && input.value !== current.searchQuery) {
+        state.set("searchQuery", input.value);
+    }
+    renderSections(appRoot);
 }
 
 export function renderDashboard(appRoot: HTMLElement): void {
@@ -111,7 +120,10 @@ export function renderSections(appRoot: HTMLElement): void {
     resetPaginationForQuery(current.searchQuery);
     const visibleData = getVisibleDashboardData(current);
     const screen = `${visibleData.settings.dashboardView}:${current.activeFolderId}`;
-    const animate = animateNextSections || screen !== lastSectionsScreen;
+    // Search results should be visible immediately, including when the user
+    // started typing before the first page arrived.
+    const firstSearch = !lastSectionsScreen && current.searchQuery.trim() !== "";
+    const animate = animateNextSections || (screen !== lastSectionsScreen && !firstSearch);
     lastSectionsScreen = screen;
     animateNextSections = false;
     const fragment = document.createDocumentFragment();
