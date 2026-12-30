@@ -43,16 +43,32 @@ async function readBrowserBookmarks(): Promise<{ bookmarks: BookmarkItem[]; fold
 }
 
 async function getBookmarkTree(api: NonNullable<ChromeGlobal['bookmarks']>): Promise<BookmarkTreeNode[]> {
+  let version: string | undefined;
   try {
     const snapshot = await chrome?.runtime?.sendMessage('bookmark-tree');
     if (typeof snapshot === 'string') {
       const tree = JSON.parse(snapshot);
       if (Array.isArray(tree) && tree.length) return tree;
+    } else if (snapshot && typeof snapshot === 'object' && 'version' in snapshot && typeof snapshot.version === 'string') {
+      version = snapshot.version;
     }
   } catch {
     // The worker may have stopped or the tree may exceed Chrome's message limit.
   }
-  return api.getTree();
+  const tree = await api.getTree();
+  if (version && typeof requestIdleCallback === 'function') {
+    // Keep serialization off the initial interaction and render path.
+    const token = version;
+    requestIdleCallback(() => {
+      try {
+        const data = JSON.stringify(tree, ['id', 'index', 'title', 'url', 'dateAdded', 'children']);
+        void chrome?.runtime?.sendMessage({ type: 'publish-bookmarks', version: token, tree: data }).catch(() => {});
+      } catch {
+        // The tab can outlive the extension context after a reload.
+      }
+    });
+  }
+  return tree;
 }
 
 /**

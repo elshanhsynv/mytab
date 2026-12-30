@@ -1,28 +1,46 @@
-// Only the running worker retains the snapshot. Sharing the promise also
-// coalesces simultaneous requests from newly opened tabs.
-let snapshot;
+// Only the worker publishes snapshots. A tab may finish reading the tree after
+// another tab has edited it, or even after Chrome has restarted this worker.
+const session = chrome.storage?.session;
+const key = 'mytab_bookmark_snapshot';
+let version = crypto.randomUUID();
+let snapshot; // undefined before restore, null on a miss, otherwise serialized JSON
+
+function invalidate() {
+  version = crypto.randomUUID();
+  if (snapshot === null) return;
+  snapshot = null;
+  void session?.remove(key)
+    .catch(() => session.set({ [key]: null }))
+    .catch(error => console.error('Could not invalidate bookmark snapshot', error));
+}
+
 const api = chrome.bookmarks;
 for (const event of [
   api.onCreated, api.onRemoved, api.onChanged, api.onMoved,
   api.onChildrenReordered, api.onImportBegan, api.onImportEnded,
 ]) {
-  event.addListener(() => { snapshot = undefined; });
+  event.addListener(invalidate);
+}
+
+async function read() {
+  if (snapshot === undefined) {
+    const saved = await session?.get(key).catch(() => null);
+    // A concurrent change or publication takes precedence over session storage.
+    if (snapshot === undefined) snapshot = saved?.[key] ?? null;
+  }
+  return snapshot ?? { version };
 }
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (message !== 'bookmark-tree' || sender.id !== chrome.runtime.id) return;
-
-  snapshot ??= api.getTree().then(tree =>
-    JSON.stringify(tree, ['id', 'index', 'title', 'url', 'dateAdded', 'children'])
-  );
-  const request = snapshot;
-  request.then(
-    // An intervening mutation invalidates even a read already in flight.
-    data => respond(request === snapshot ? data : null),
-    () => {
-      if (request === snapshot) snapshot = undefined;
-      respond(null);
-    },
-  );
-  return true;
+  if (sender.id !== chrome.runtime.id) return;
+  if (message === 'bookmark-tree') {
+    read().then(respond, () => respond(null));
+    return true;
+  }
+  if (message?.type === 'publish-bookmarks' && message.version === version &&
+      snapshot === null && typeof message.tree === 'string') {
+    snapshot = message.tree;
+    // A tree above the session quota is still usable until the worker sleeps.
+    void session?.set({ [key]: snapshot }).catch(() => {});
+  }
 });
