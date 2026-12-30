@@ -25,6 +25,7 @@ function extensionManifestPlugin() {
                 version: "1.0",
                 description: "A fast, polished custom favorites dashboard.",
                 permissions: ["bookmarks", "storage", "favicon"],
+                background: { service_worker: "bookmark-worker.js" },
                 host_permissions: [
                     "https://suggestqueries.google.com/*",
                 ],

@@ -29,6 +29,7 @@ interface ChromeGlobal {
   runtime?: {
     id?: string;
     getURL(path: string): string;
+    sendMessage(message: string): Promise<unknown>;
   };
   bookmarks?: {
     getTree(): Promise<ChromeBookmarkNode[]>;

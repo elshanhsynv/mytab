@@ -26,7 +26,7 @@ async function readBrowserBookmarks(): Promise<{ bookmarks: BookmarkItem[]; fold
     throw new Error('Browser bookmarks are not available.');
   }
 
-  const tree = await chrome.bookmarks.getTree();
+  const tree = await getBookmarkTree(chrome.bookmarks);
   const folders: Folder[] = [];
   const bookmarks: BookmarkItem[] = [];
 
@@ -40,6 +40,19 @@ async function readBrowserBookmarks(): Promise<{ bookmarks: BookmarkItem[]; fold
     for (const item of folder.items) bookmarks.push(item);
   }
   return { bookmarks, folders };
+}
+
+async function getBookmarkTree(api: NonNullable<ChromeGlobal['bookmarks']>): Promise<BookmarkTreeNode[]> {
+  try {
+    const snapshot = await chrome?.runtime?.sendMessage('bookmark-tree');
+    if (typeof snapshot === 'string') {
+      const tree = JSON.parse(snapshot);
+      if (Array.isArray(tree) && tree.length) return tree;
+    }
+  } catch {
+    // The worker may have stopped or the tree may exceed Chrome's message limit.
+  }
+  return api.getTree();
 }
 
 /**
