@@ -76,11 +76,17 @@ Every CI run also uploads a ready-to-load build as the `my-tab-extension` artifa
 | Permission | Used for |
 | --- | --- |
 | `bookmarks` | Reading, creating, editing, moving and removing your Chrome bookmarks |
-| `storage` | Saving settings, favorites, pins and the custom wallpaper in `chrome.storage.local` |
+| `storage` | Saving settings, favorites, pins and the custom wallpaper in `chrome.storage.local`, and caching bookmark data in memory in `chrome.storage.session` |
 | `favicon` | Showing site icons from Chrome's own favicon cache |
 | `https://suggestqueries.google.com/*` | Fetching search suggestions |
 
 Your data stays in the browser on this computer; it is not synced. One exception: search suggestions come from Google, so whatever you type in the search bar is sent to Google as you type, whichever search engine you pick.
+
+### Bookmark snapshots
+
+New tabs reuse a snapshot in memory until Chrome reports a bookmark change or import. The extension worker invalidates the snapshot even when no dashboard is open. A tab that needs fresh data reads Chrome directly and publishes its result when idle. Tabs opened together can read independently. Closing a tab before it publishes, exceeding the session quota, or restarting Chrome can cause another read.
+
+Run `node --test tests/bookmark-worker.test.mjs` to check invalidation, delayed responses, worker restarts and quota handling.
 
 ## Project structure
 
@@ -96,6 +102,7 @@ src/
   utils/            Small helpers: pagination, debounce, settings validation
   pages/newtab.html The new-tab page
 public/icons/       Extension and search-engine icons
+public/bookmark-worker.js  Shares and invalidates the in-memory bookmark snapshot
 ```
 
 ## Continuous integration
