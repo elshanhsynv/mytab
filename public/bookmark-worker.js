@@ -2,12 +2,24 @@
 // another tab has edited it, or even after Chrome has restarted this worker.
 const session = chrome.storage?.session;
 const key = 'mytab_bookmark_snapshot';
-let version = crypto.randomUUID();
+let version;
 let snapshot; // undefined before restore, null on a miss, otherwise serialized JSON
 let restoring;
+let pending;
+
+// The first tab reads directly. Bound the wait if it closes before publishing
+// or its idle callback never runs. A timeout lets followers read directly.
+const MAX_WAIT_MS = 1250;
+function releaseReaders() {
+  if (!pending) return;
+  clearTimeout(pending.timer);
+  pending.resolve();
+  pending = undefined;
+}
 
 function invalidate() {
-  version = crypto.randomUUID();
+  version = undefined;
+  releaseReaders();
   if (snapshot === null) return;
   snapshot = null;
   void session?.remove(key)
@@ -32,6 +44,18 @@ async function read() {
     // A concurrent change or publication takes precedence over session storage.
     if (snapshot === undefined) snapshot = saved?.[key] ?? null;
   }
+  if (snapshot !== null) return snapshot;
+  if (!version) {
+    // Issue one token per requested generation, even during large imports.
+    version = crypto.randomUUID();
+    let resolve;
+    const ready = new Promise(done => { resolve = done; });
+    pending = { ready, resolve, timer: setTimeout(releaseReaders, MAX_WAIT_MS) };
+  } else if (pending) {
+    await pending.ready;
+    // On invalidation, retry against the new generation.
+    if (!version) return read();
+  }
   return snapshot ?? { version };
 }
 
@@ -41,9 +65,10 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     read().then(respond, () => respond(null));
     return true;
   }
-  if (message?.type === 'publish-bookmarks' && message.version === version &&
+  if (message?.type === 'publish-bookmarks' && version && message.version === version &&
       snapshot === null && typeof message.tree === 'string') {
     snapshot = message.tree;
+    releaseReaders();
     // A tree above the session quota is still usable until the worker sleeps.
     void session?.set({ [key]: snapshot }).catch(() => {});
   }
