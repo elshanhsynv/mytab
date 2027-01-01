@@ -44,17 +44,24 @@ function applyBrowserBookmarks(
   bookmarks: BookmarkItem[],
   folders: Folder[],
 ): void {
-  const bookmarkIds = new Set(bookmarks.map((bookmark) => bookmark.id));
-  const favoriteIds = new Set(state.get('favorites').map((favorite) => favorite.id));
-  const stillExists = (id: string) => bookmarkIds.has(id) || favoriteIds.has(id);
-
-  // Forget pins and recent visits of bookmarks deleted elsewhere, as removing
-  // one from the dashboard does.
-  const pinnedIds = state.get('pinnedIds').filter(stillExists);
-  if (pinnedIds.length !== state.get('pinnedIds').length) state.set('pinnedIds', pinnedIds);
-
+  // Track only IDs that need checking, even for a very large bookmark tree.
+  const pins = state.get('pinnedIds');
   const recent = state.get('recentlyVisited');
-  const keptRecent = recent.filter((item) => item.source !== 'bookmark' || bookmarkIds.has(item.id));
+  const missing = new Set(pins);
+  for (const item of recent) {
+    if (item.source === 'bookmark') missing.add(item.id);
+  }
+  for (let i = 0; missing.size && i < bookmarks.length; i++) {
+    missing.delete(bookmarks[i].id);
+  }
+
+  // Favorites can keep a pin alive, but never a deleted browser visit.
+  const keptRecent = recent.filter((item) => item.source !== 'bookmark' || !missing.has(item.id));
+  if (missing.size && pins.length) {
+    for (const favorite of state.get('favorites')) missing.delete(favorite.id);
+    const keptPins = pins.filter((id) => !missing.has(id));
+    if (keptPins.length !== pins.length) state.set('pinnedIds', keptPins);
+  }
   if (keptRecent.length !== recent.length) state.set('recentlyVisited', keptRecent);
 
   state.set('bookmarks', bookmarks);
