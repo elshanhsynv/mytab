@@ -1,6 +1,6 @@
 import type { CardDensity } from "../dashboard/types";
 import type { Folder } from "../types";
-import { withPinnedFlags } from "../dashboard/items";
+import { GRID_BREAKPOINTS, withPinnedFlags } from "../dashboard/items";
 import { createAddFavoriteCard } from "./add-favorite-card";
 import { asListItem, createBookmarkGrid, MAX_STAGGER_INDEX } from "./bookmark-grid";
 import { createFolderCard, createNewFolderCard } from "./folder-card";
@@ -15,6 +15,7 @@ type FolderViewOptions = {
     activeFolderId: string;
     density: CardDensity;
     columns: number;
+    rows: number;
     itemsPerPage: number;
     currentPage: number;
     /** Hides the "add" tiles while the dashboard is filtered. */
@@ -43,6 +44,7 @@ export function renderFoldersView(
         activeFolderId,
         density,
         columns,
+        rows,
         itemsPerPage,
         currentPage,
         isSearching,
@@ -100,12 +102,30 @@ export function renderFoldersView(
         return fragment;
     }
 
+    // Folder cards have their own two/four-column layout. Keep New folder
+    // reachable on every unfiltered page, even for very large libraries.
+    const folderColumns = window.matchMedia(GRID_BREAKPOINTS[0]).matches ? 4 : 2;
+    const page = getPageWindow(
+        folders.length,
+        rows * folderColumns - (isSearching ? 0 : 1),
+        currentPage,
+    );
     const folderGrid = document.createElement("div");
     folderGrid.className = styles.folderGrid;
-    folders.forEach((folder) => folderGrid.append(createFolderCard(folder)));
+    for (const folder of folders.slice(page.start, page.end)) {
+        folderGrid.append(createFolderCard(folder));
+    }
     if (!isSearching) folderGrid.append(createNewFolderCard());
+    const pagination = createPagination({
+        currentPage: page.currentPage,
+        pageCount: page.pageCount,
+        onPageChange,
+        signal,
+    });
+    const content = pagination ? document.createElement("div") : folderGrid;
+    if (pagination) content.append(folderGrid, pagination);
     fragment.append(
-        createSection("", folderGrid, "No folders match your search."),
+        createSection("", content, "No folders match your search."),
     );
     return fragment;
 }
