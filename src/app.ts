@@ -1,3 +1,4 @@
+import "@fontsource-variable/inter";
 import "./styles/tailwind.css";
 
 import { initDashboard } from "./dashboard/startup";

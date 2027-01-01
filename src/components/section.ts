@@ -3,9 +3,8 @@ const styles = {
   header: 'mb-4 flex items-center justify-between section-header',
   title: 'text-xs font-semibold uppercase tracking-wide text-white/55',
   empty:
-    'empty-surface mx-auto grid max-w-sm place-items-center rounded-3xl border border-white/10 bg-white/10 p-8 text-center text-white/70 backdrop-blur-md',
-  emptyTitle: 'mb-2 text-base font-semibold text-white',
-  emptyText: 'text-sm leading-6 text-white/60',
+    'empty-surface mx-auto grid max-w-sm place-items-center rounded-2xl bg-slate-950/45 p-5 text-center text-white/70 backdrop-blur-md',
+  emptyText: 'text-sm leading-6 text-white/90',
 };
 
 export function createSection(title: string, content: Node, emptyText?: string): HTMLElement {
@@ -30,14 +29,12 @@ export function createSection(title: string, content: Node, emptyText?: string):
   if (content.childNodes.length === 0 && emptyText) {
     const empty = document.createElement('div');
     empty.className = styles.empty;
-    const title = document.createElement('p');
-    title.className = styles.emptyTitle;
-    title.textContent = 'Nothing here yet';
+    empty.setAttribute('role', 'status');
 
     const text = document.createElement('p');
     text.className = styles.emptyText;
     text.textContent = emptyText;
-    empty.append(title, text);
+    empty.append(text);
     section.append(empty);
   } else {
     section.append(content);

@@ -123,27 +123,27 @@ const styles = {
     overlay:
         "fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 transition-opacity sm:p-6",
     panel:
-        "grid h-[min(640px,85vh)] w-full max-w-3xl grid-cols-[220px_1fr] overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 text-zinc-100 outline-none",
+        "relative grid h-[min(640px,94dvh)] w-full max-w-3xl grid-rows-[auto_minmax(0,1fr)] md:grid-rows-1 md:grid-cols-[200px_minmax(0,1fr)] overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 text-zinc-100 outline-none",
 
     sidebar:
-        "flex min-h-0 flex-col gap-5 overflow-y-auto border-r border-zinc-800 bg-zinc-950/40 p-5",
+        "flex min-h-0 flex-col gap-3 border-zinc-800 bg-zinc-950/40 p-3 md:gap-5 md:overflow-y-auto md:border-r md:p-5",
     sidebarHeader: "px-1",
     title: "m-0 text-base font-semibold text-zinc-100",
-    subtitle: "mt-0.5 text-xs text-zinc-400",
-    nav: "flex flex-col gap-1",
+    subtitle: "hidden md:block mt-0.5 text-xs text-zinc-400",
+    nav: "flex gap-1 overflow-x-auto md:flex-col",
     navItem:
-        "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-zinc-800/60 hover:text-zinc-100 [&_svg]:size-4",
-    navIcon: "shrink-0",
-    sidebarFooter: "mt-auto",
+        "flex flex-1 items-center justify-center gap-1 rounded-lg px-1 py-2 text-left text-xs md:flex-none md:justify-start md:gap-2.5 md:px-3 md:text-sm font-medium transition-colors hover:bg-zinc-800/60 hover:text-zinc-100 [&_svg]:size-4",
+    navIcon: "hidden sm:block shrink-0",
+    sidebarFooter: "absolute top-2 right-14 md:static md:mt-auto",
     resetButton:
         "flex w-full items-center gap-2.5 rounded-lg border border-zinc-800 bg-zinc-800/30 px-3 py-2 text-left text-xs font-medium text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200 [&_svg]:size-3.5",
 
     content: "flex min-h-0 min-w-0 flex-col",
-    closeBar: "flex justify-end px-6 pt-5",
+    closeBar: "absolute top-2 right-3 md:static md:flex md:justify-end md:px-6 md:pt-5",
     close:
         "inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-800/40 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200 [&_svg]:size-4",
 
-    body: "flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pb-6 pt-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-zinc-700",
+    body: "flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-4 py-4 md:px-6 md:pb-6 md:pt-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-zinc-700",
     panelSection: "flex flex-col gap-4",
     sectionHeading: "m-0 text-base font-semibold text-zinc-100",
     sectionSubtitle: "-mt-3 text-xs text-zinc-400",
@@ -163,7 +163,7 @@ const styles = {
         "flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5",
     toggleLabel: "grid gap-0.5",
     toggleTitle: "text-xs font-medium text-zinc-200",
-    toggleDescription: "text-[11px] text-zinc-500",
+    toggleDescription: "text-xs text-zinc-400",
     toggleInput: "peer sr-only",
     toggleTrack:
         "relative h-5 w-9 shrink-0 rounded-full bg-zinc-700 transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-white after:transition-transform after:content-[''] peer-checked:bg-indigo-600 peer-checked:after:translate-x-4 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500/50",
@@ -172,7 +172,7 @@ const styles = {
     wallpaperCard: "group grid gap-1.5",
     wallpaperInput: "peer sr-only",
     wallpaperPreview:
-        "relative block aspect-[1.5/1] w-full overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 bg-cover bg-center transition-colors group-hover:border-zinc-700 peer-checked:border-indigo-500 peer-checked:ring-1 peer-checked:ring-indigo-500 peer-checked:[&_.wallpaper-check]:flex",
+        "relative block aspect-[1.5/1] w-full overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 bg-cover bg-center transition-colors group-hover:border-zinc-700 peer-focus-visible:ring-2 peer-focus-visible:ring-white peer-checked:border-indigo-500 peer-checked:ring-1 peer-checked:ring-indigo-500 peer-checked:[&_.wallpaper-check]:flex",
     wallpaperUploadPreview:
         "grid cursor-pointer place-items-center border-dashed border-zinc-800 bg-zinc-950 focus:outline-none focus:ring-2 focus:ring-indigo-500/50",
     wallpaperUploadIcon:
@@ -188,12 +188,12 @@ const styles = {
     aboutValue: "text-xs font-medium text-zinc-300",
 
     footer:
-        "flex flex-wrap items-center gap-2.5 border-t border-zinc-800 bg-zinc-900/80 px-6 py-3.5",
-    footerActions: "mr-auto flex flex-wrap items-center gap-2.5",
+        "flex flex-wrap items-center gap-1.5 sm:gap-2.5 border-t border-zinc-800 bg-zinc-900/80 px-2 py-3 sm:px-6",
+    footerActions: "mr-auto flex items-center gap-2 max-sm:[&>*]:size-9 max-sm:[&>*]:gap-0 max-sm:[&>*]:p-0 max-sm:[&>*]:text-[0px]",
     secondary:
-        "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-lg border border-zinc-800 bg-zinc-800/40 px-3 text-xs font-medium text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-700 [&_svg]:size-3.5",
+        "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-lg border border-zinc-800 bg-zinc-800/40 px-2 sm:px-3 text-xs font-medium text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-700 [&_svg]:size-3.5",
     primary:
-        "inline-flex h-8 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3.5 text-xs font-medium text-white transition-colors hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 [&_svg]:size-3.5",
+        "inline-flex h-8 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-2 sm:px-3.5 text-xs font-medium text-white transition-colors hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 [&_svg]:size-3.5",
 };
 
 function escapeHtml(value: string): string {
@@ -446,8 +446,8 @@ function buildHTML(draft: DashboardSettings): string {
           ${navItemsHtml}
         </nav>
         <div class="${styles.sidebarFooter}">
-          <button type="button" class="${styles.resetButton}" data-reset>
-            ${REFRESH_ICON} Reset to defaults
+          <button type="button" class="${styles.resetButton}" aria-label="Reset to defaults" data-reset>
+            ${REFRESH_ICON} Reset<span class="hidden sm:inline">to defaults</span>
           </button>
         </div>
       </aside>
@@ -465,12 +465,12 @@ function buildHTML(draft: DashboardSettings): string {
 
         <footer class="${styles.footer}">
           <div class="${styles.footerActions}">
-            <button class="${styles.secondary}" type="button" data-export>
+            <button class="${styles.secondary}" type="button" data-export aria-label="Export settings" title="Export settings">
               ${icons.download} Export
             </button>
-            <label class="${styles.secondary}">
+            <label class="${styles.secondary} cursor-pointer focus-within:ring-2" title="Import settings">
               ${icons.upload} Import
-              <input type="file" accept="application/json" data-import class="hidden" />
+              <input type="file" accept="application/json" data-import class="sr-only" aria-label="Import settings" />
             </label>
           </div>
           <button class="${styles.secondary}" type="button" data-close>Cancel</button>

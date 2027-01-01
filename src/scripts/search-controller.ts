@@ -116,10 +116,12 @@ export class SearchController {
     private readonly handleFocus = (): void => {
         if (this.input.value.trim() && this.renderer.getSelectedResult()) {
             this.renderer.show();
+            if (!recognizeUrl(this.input.value.trim())) this.debouncedRefresh();
         }
     };
 
     private readonly handleBlur = (): void => {
+        this.cancel();
         if (this.blurTimer !== undefined) {
             clearTimeout(this.blurTimer);
         }
@@ -166,7 +168,7 @@ export class SearchController {
     }
 
     private isCurrentRequest(query: string, requestId: number, signal: AbortSignal): boolean {
-        return !signal.aborted && requestId === this.requestId && this.input.value.trim() === query;
+        return document.activeElement === this.input && !signal.aborted && requestId === this.requestId && this.input.value.trim() === query;
     }
 
     private createResult(value: string, isQuery: boolean): SearchResult {

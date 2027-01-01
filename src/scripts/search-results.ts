@@ -160,6 +160,7 @@ export class SearchResultRenderer {
     private createResultElement(result: SearchResult, index: number, query: string): HTMLButtonElement {
         const button = document.createElement("button");
         button.type = "button";
+        button.tabIndex = -1;
         button.id = `${this.input.id}-result-${index}`;
         button.dataset.searchResultIndex = String(index);
         button.setAttribute("role", "option");

@@ -20,7 +20,7 @@ const styles = {
   addFavoriteIconComfortable: "size-10 sm:size-10",
   addFavoriteIconCompact: "size-8 sm:size-8 [&_svg]:size-5",
   addFavoriteTitle:
-    "max-w-full truncate font-semibold leading-tight text-white",
+    "max-w-full truncate font-medium leading-tight text-white",
 };
 
 type AddCardOptions = {
@@ -55,7 +55,7 @@ export function createAddFavoriteCard(
   icon.innerHTML = icons.plus;
 
   const title = document.createElement("span");
-  title.className = `${styles.addFavoriteTitle} ${isCompact ? "text-[11px]" : "text-xs"}`;
+  title.className = `${styles.addFavoriteTitle} ${isCompact ? "text-[13px]" : "text-sm"}`;
   title.textContent = label;
 
   card.append(icon, title);

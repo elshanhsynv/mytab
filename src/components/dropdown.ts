@@ -28,9 +28,9 @@ const styles = {
     trigger:
         "flex h-9 w-full items-center gap-2 rounded-xl border px-3 text-left text-xs font-medium outline-none transition-colors focus:ring-2",
     searchTrigger:
-        "min-w-32 border-white/[0.08] bg-white/[0.045] text-white/70 hover:border-white/[0.14] hover:bg-white/[0.08] hover:text-white focus:border-violet-300/35 focus:ring-violet-300/15",
+        "min-w-32 border-white/[0.08] bg-white/[0.045] text-white/70 hover:border-white/[0.14] hover:bg-white/[0.08] hover:text-white focus:border-violet-300/35 focus-visible:ring-violet-300",
     settingsTrigger:
-        "border-zinc-800 bg-zinc-950 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900 focus:border-indigo-500 focus:ring-indigo-500/30",
+        "border-zinc-800 bg-zinc-950 text-zinc-200 hover:border-zinc-700 hover:bg-zinc-900 focus:border-indigo-500 focus-visible:ring-indigo-400",
     menu:
         "absolute z-[70] mt-2 min-w-full overflow-hidden rounded-xl border p-1 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.85)] backdrop-blur-xl",
     searchMenu:
@@ -134,6 +134,7 @@ export function createDropdown<T extends string>(
 
         value = next.value;
         label.textContent = next.label;
+        trigger.setAttribute("aria-label", options.ariaLabel + ", " + next.label);
         if (leadingIcon) {
             leadingIcon.innerHTML = getIconHtml(next.value);
         }
@@ -151,13 +152,12 @@ export function createDropdown<T extends string>(
     };
 
     const select = (nextValue: T): void => {
+        close();
+        trigger.focus();
         if (nextValue !== value) {
             setValue(nextValue);
             options.onChange?.(nextValue);
         }
-
-        close();
-        trigger.focus();
     };
 
     options.options.forEach((option) => {

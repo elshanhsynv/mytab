@@ -18,10 +18,10 @@ const styles = {
 
     icon: "object-contain w-full h-full pointer-events-none transition-transform duration-300 group-hover:scale-110",
 
-    title: "max-w-[90%] truncate font-medium tracking-tight text-white/95",
+    title: "max-w-[90%] truncate font-medium text-white/95",
 
-    titleComfortable: "text-xs",
-    titleCompact: "text-[11px]",
+    titleComfortable: "text-sm",
+    titleCompact: "text-[13px]",
 
     pinBadge:
         "absolute left-3 top-3 size-2 rounded-full bg-violet-300 shadow-[0_0_12px_rgba(196,181,253,.8)]",
