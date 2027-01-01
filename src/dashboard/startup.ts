@@ -17,19 +17,11 @@ import { syncBrowserBookmarks } from './bookmark-sync';
 import { bindDashboardEvents } from './events';
 import { settingsPreview } from './settings-preview';
 import { GRID_BREAKPOINTS } from './items';
-import { applyAppearance, finishLoadingBookmarks, renderDashboard, scheduleSectionsRender as scheduleSections } from './render';
+import { applyAppearance, finishLoadingBookmarks, needsBookmarks, renderDashboard, scheduleSectionsRender as scheduleSections } from './render';
 import type { StartupData, Unsubscribe } from './types';
 
 export async function initDashboard(appRoot: HTMLElement): Promise<void> {
   const startupData = await loadStartupData();
-  // Chrome can queue storage responses behind a large getTree response.
-  // Start that read now so it overlaps building the interactive shell.
-  const initialBookmarks = bookmarkService.getDashboardBookmarks().then((data) => {
-    state.init(data);
-    finishLoadingBookmarks(appRoot);
-  });
-  syncBrowserBookmarks(initialBookmarks);
-
   state.init({
     favorites: startupData.favorites,
     pinnedIds: startupData.pinnedIds,
@@ -38,6 +30,7 @@ export async function initDashboard(appRoot: HTMLElement): Promise<void> {
     settings: startupData.settings,
   });
 
+  const initialBookmarks = loadWhenNeeded(appRoot);
   applyAppearance(startupData.settings);
   renderDashboard(appRoot);
   bindDashboardEvents(appRoot);
@@ -47,6 +40,34 @@ export async function initDashboard(appRoot: HTMLElement): Promise<void> {
     console.error('Failed to hydrate wallpaper.', error);
   });
   await initialBookmarks;
+}
+
+function loadWhenNeeded(appRoot: HTMLElement): Promise<void> | undefined {
+  const waiting: Unsubscribe[] = [];
+  const start = () => {
+    if (document.hidden || !needsBookmarks(state.getState())) return;
+    for (const stop of waiting) stop();
+
+    // Start sync with the first read so a change during loading is replayed.
+    const initial = bookmarkService.getDashboardBookmarks().then((data) => {
+      state.init(data);
+      finishLoadingBookmarks(appRoot);
+    });
+    syncBrowserBookmarks(initial);
+    return initial;
+  };
+
+  const initial = start();
+  if (initial) return initial;
+
+  // Populated Favorites needs no tree. The welcome panel needs the count.
+  document.addEventListener('visibilitychange', start);
+  waiting.push(
+    () => document.removeEventListener('visibilitychange', start),
+    state.subscribe('settings', start),
+    state.subscribe('favorites', start),
+    state.subscribe('searchQuery', start),
+  );
 }
 
 async function loadStartupData(): Promise<StartupData> {

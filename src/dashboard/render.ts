@@ -49,7 +49,7 @@ let animateNextSections = false;
 let loadingBookmarks = true;
 
 // The empty Favorites welcome panel includes the Chrome bookmark count.
-function needsBookmarks(current: Readonly<AppState>): boolean {
+export function needsBookmarks(current: Readonly<AppState>): boolean {
     return current.settings.dashboardView !== "favorites" ||
         (!current.favorites.length && !current.searchQuery.trim());
 }
