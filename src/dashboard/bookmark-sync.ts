@@ -14,14 +14,16 @@ const RELOAD_DELAY_MS = 150;
  */
 export function syncBrowserBookmarks(initialBookmarks: Promise<void>): Unsubscribe {
   let latestReload = 0;
+  let dirty = false;
 
   const reload = async (): Promise<void> => {
-    const reloadId = ++latestReload;
+    const reloadId = latestReload;
 
     try {
       // An event may arrive during startup. Apply the initial snapshot first.
       await initialBookmarks;
-      if (reloadId !== latestReload) return;
+      if (reloadId !== latestReload || document.hidden || !dirty) return;
+      dirty = false;
       const { bookmarks, folders } = await bookmarkService.readBrowserBookmarks();
       // A newer reload has started; let that one apply its fresher result.
       if (reloadId !== latestReload) return;
@@ -32,9 +34,22 @@ export function syncBrowserBookmarks(initialBookmarks: Promise<void>): Unsubscri
   };
 
   const scheduleReload = debounce(() => void reload(), RELOAD_DELAY_MS);
-  const stopWatching = bookmarkService.watchBookmarks(scheduleReload);
+  const stopWatching = bookmarkService.watchBookmarks(() => {
+    latestReload++;
+    dirty = true;
+    if (!document.hidden) scheduleReload();
+  });
+
+  // A background tab only needs the latest tree when the user returns.
+  const onVisibilityChange = () => {
+    scheduleReload.cancel();
+    if (!document.hidden && dirty) void reload();
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
 
   return () => {
+    latestReload++;
+    document.removeEventListener('visibilitychange', onVisibilityChange);
     stopWatching();
     scheduleReload.cancel();
   };
