@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findSavedLinks } from '../src/scripts/saved-link-search.ts';
 
-function bookmark(title, url, folderTitle) {
-  return { id: url, source: 'bookmark', title, url, folderTitle };
+function bookmark(title, url, folderPath) {
+  return { id: url, source: 'bookmark', title, url, folderPath };
 }
 
 test('ranks title and domain matches across both sources', () => {
   const favorite = { ...bookmark('Project docs', 'https://work.example/docs'), source: 'favorite' };
   const bookmarks = [
-    bookmark('Home', 'https://home.example/', 'Docs'),
+    bookmark('Home', 'https://home.example/', 'Work / Docs'),
     bookmark('Docs mirror', 'https://docs.example/'),
     bookmark('Docs', 'https://official.example/'),
   ];
@@ -17,9 +17,10 @@ test('ranks title and domain matches across both sources', () => {
   const matches = findSavedLinks(' DOCS ', [favorite], bookmarks, null);
   assert.deepEqual(matches.map(({ name }) => name), ['Docs', 'Docs mirror', 'Project docs', 'Home']);
   assert.match(matches[2].detail, /Favorite/);
-  assert.match(matches[3].detail, /Bookmark · Docs/);
+  assert.equal(matches[3].detail, 'Bookmark · Work / Docs · home.example');
   assert.deepEqual(findSavedLinks('docs.example', [], bookmarks, null).map(({ name }) => name), ['Docs mirror']);
   assert.deepEqual(findSavedLinks('docs home', [], bookmarks, null).map(({ name }) => name), ['Home']);
+  assert.deepEqual(findSavedLinks('work docs', [], bookmarks, null).map(({ name }) => name), ['Home']);
 });
 
 test('collapses equivalent URLs and prefers the stronger title match', () => {

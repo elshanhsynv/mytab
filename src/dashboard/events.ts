@@ -15,6 +15,7 @@ import {
   reorderBookmarks,
 } from "./actions";
 import { bindGridKeyboard } from "./grid-keys";
+import { renderSections } from "./render";
 import { settingsPreview } from "./settings-preview";
 import { showToast } from "./toast";
 import type { DashboardView, DragState } from "./types";
@@ -65,9 +66,10 @@ function bindModalEvents(appRoot: HTMLElement, loadBookmarks: () => Promise<void
   });
 
   delegate(appRoot, '[data-action="new-folder"]', "click", () => {
+    const parentId = state.get("activeFolderId") || undefined;
     showFavoriteModal({
       kind: "folder",
-      onSave: (values) => createBookmarkFolder(values.title),
+      onSave: (values) => createBookmarkFolder(values.title, parentId),
     });
   });
 
@@ -150,28 +152,21 @@ function bindNavigationEvents(appRoot: HTMLElement): void {
     state.set("settings", { ...state.get("settings"), dashboardView: view });
   });
 
-  delegate(appRoot, ".folder-card", "click", (_event, target) => {
+  delegate(appRoot, "button[data-folder-id]", "click", (_event, target) => {
     const folderId = getDatasetValue(target, "folderId");
-    if (folderId) state.set("activeFolderId", folderId);
+    const previous = state.get("activeFolderId");
+    if (folderId === previous) return;
+
+    state.set("activeFolderId", folderId);
+    renderSections(appRoot);
+    const returnTile = previous
+      ? appRoot.querySelector<HTMLElement>(`.folder-card[data-folder-id="${CSS.escape(previous)}"]`)
+      : null;
+    const focusTarget = returnTile
+      ?? appRoot.querySelector<HTMLElement>("[data-current-folder]")
+      ?? appRoot.querySelector<HTMLElement>('[data-view="folders"]');
+    focusTarget?.focus({ preventScroll: true });
   });
-
-  delegate(appRoot, '[data-action="close-folder"]', "click", () => {
-    state.set("activeFolderId", "");
-  });
-
-  delegate(
-    appRoot,
-    '[data-action="toggle-folder"]',
-    "click",
-    (_event, target) => {
-      const card = target.closest<HTMLElement>(".folder-card");
-      if (!card) return;
-
-      card.classList.toggle("folder-card--collapsed");
-      const expanded = !card.classList.contains("folder-card--collapsed");
-      target.setAttribute("aria-expanded", String(expanded));
-    },
-  );
 }
 
 function bindBookmarkEvents(appRoot: HTMLElement, dragState: DragState): void {

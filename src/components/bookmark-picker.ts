@@ -157,7 +157,7 @@ function createBookmarkRow(bookmark: BookmarkItem, checked: boolean, onChange: (
   title.textContent = bookmark.title.trim() || bookmark.url;
   const detail = document.createElement("span");
   detail.className = "block truncate text-xs text-white/60";
-  detail.textContent = [bookmark.folderTitle, bookmark.url].filter(Boolean).join(" · ");
+  detail.textContent = [bookmark.folderPath, bookmark.url].filter(Boolean).join(" · ");
   content.append(title, detail);
   label.append(checkbox, content);
   row.append(label);

@@ -155,7 +155,7 @@ function sanitizeStoredItem(value: unknown): BookmarkItem | undefined {
     favicon: typeof value.favicon === 'string' ? value.favicon : undefined,
     pinned: typeof value.pinned === 'boolean' ? value.pinned : undefined,
     folderId: typeof value.folderId === 'string' ? value.folderId : undefined,
-    folderTitle: typeof value.folderTitle === 'string' ? value.folderTitle : undefined,
+    folderPath: isString(value.folderPath) ? value.folderPath : isString(value.folderTitle) ? value.folderTitle : undefined,
     dateAdded: typeof value.dateAdded === 'number' ? value.dateAdded : undefined,
     order: typeof value.order === 'number' ? value.order : undefined,
   };

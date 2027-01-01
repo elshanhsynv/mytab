@@ -18,7 +18,7 @@ export function findSavedLinks(
     for (const items of [favorites, bookmarks]) {
         for (const item of items) {
             const title = normalize(item.title);
-            const haystack = `${title} ${normalize(item.url)} ${normalize(item.folderTitle ?? "")}`;
+            const haystack = `${title} ${normalize(item.url)} ${normalize(item.folderPath ?? "")}`;
             if (!terms.every((term) => haystack.includes(term))) continue;
 
             const url = webUrl(item.url);
@@ -48,7 +48,7 @@ export function findSavedLinks(
         name: item.title.trim() || host,
         value: url,
         directLink: true,
-        detail: [item.source === "favorite" ? "Favorite" : "Bookmark", item.folderTitle, host]
+        detail: [item.source === "favorite" ? "Favorite" : "Bookmark", item.folderPath, host]
             .filter(Boolean)
             .join(" · "),
     }));

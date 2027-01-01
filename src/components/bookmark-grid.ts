@@ -21,13 +21,16 @@ export function createBookmarkGrid(
   const fragment = document.createDocumentFragment();
 
   bookmarks.forEach((bookmark, index) => {
-    const card = createBookmarkCard(bookmark, index, density);
-    card.style.setProperty('--item-index', String(Math.min(index, MAX_STAGGER_INDEX)));
-    fragment.append(asListItem(card, createTileMenuButton(bookmark)));
+    fragment.append(createBookmarkTile(bookmark, index, density));
   });
 
   grid.append(fragment);
   return grid;
+}
+
+export function createBookmarkTile(bookmark: BookmarkItem, index: number, density: 'comfortable' | 'compact'): HTMLElement {
+  const card = createBookmarkCard(bookmark, Math.min(index, MAX_STAGGER_INDEX), density);
+  return asListItem(card, createTileMenuButton(bookmark));
 }
 
 /**

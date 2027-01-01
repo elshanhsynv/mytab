@@ -6,6 +6,7 @@ import {
 } from "../components/favorite-modal";
 import { bookmarkService } from "../services/bookmarks";
 import type { AppState, BookmarkItem, Folder } from "../types";
+import { getFolderIndex } from "../utils/bookmark-folders";
 import {
   createFavoriteId,
   getExportableSettings,
@@ -214,7 +215,7 @@ async function editDashboardItem(bookmark: BookmarkItem): Promise<void> {
   showFavoriteModal({
     favorite: bookmark,
     kind: "bookmark",
-    folders: state.get("folders").map(({ id, title }) => ({ id, title })),
+    folders: state.get("folders").map(({ id, path }) => ({ id, title: path })),
     // Errors are shown inside the form, which stays open so the user can retry.
     onSave: async ({ title, url, folderId }) => {
       const updated = await bookmarkService.updateBookmark(bookmark, {
@@ -253,23 +254,31 @@ export async function addBookmarkToFolder(
     url,
     source: "bookmark",
     folderId,
-    folderTitle: folder.title,
+    folderPath: folder.path,
     dateAdded: Date.now(),
-    order: nextOrder(folder),
+    order: nextOrder(folderId),
   });
   showToast("Bookmark added");
 }
 
 /** Creates an empty bookmark folder and opens it, ready for bookmarks. */
-export async function createBookmarkFolder(title: string): Promise<void> {
-  const id = await bookmarkService.createFolder(title);
+export async function createBookmarkFolder(title: string, destinationId?: string): Promise<void> {
+  const { id, parentId, order } = await bookmarkService.createFolder(title, destinationId);
   const folders = state.get("folders");
 
   // The live bookmark sync may have added it already.
   if (!folders.some((folder) => folder.id === id)) {
+    const parent = parentId ? getFolderIndex(folders).byId.get(parentId) : undefined;
     state.set("folders", [
       ...folders,
-      { id, title, items: [], order: folders.length },
+      {
+        id,
+        title,
+        parentId,
+        path: parent ? `${parent.path} / ${title}` : title,
+        items: [],
+        order: order ?? nextOrder(parentId),
+      },
     ]);
   }
   state.set("activeFolderId", id);
@@ -287,45 +296,28 @@ function moveBookmarkLocally(
   index: number | undefined,
 ): void {
   const target = state.get("folders").find((folder) => folder.id === folderId);
-  if (!target) return;
+  const current = state.get("bookmarks").find((bookmark) => bookmark.id === item.id);
+  if (!target || !current || current.folderId === folderId) return;
 
-  const closeGap = (other: BookmarkItem): BookmarkItem =>
-    other.folderId === item.folderId &&
-    other.order !== undefined &&
-    item.order !== undefined &&
-    other.order > item.order
-      ? { ...other, order: other.order - 1 }
-      : other;
-
-  state.set(
-    "bookmarks",
-    state
-      .get("bookmarks")
-      .filter((other) => other.id !== item.id)
-      .map(closeGap),
-  );
-  state.set(
-    "folders",
-    state.get("folders").map((folder) => ({
-      ...folder,
-      items: folder.items.filter((other) => other.id !== item.id).map(closeGap),
-    })),
-  );
-
+  detachBookmark(current);
   insertBookmark({
-    ...item,
+    ...current,
     folderId,
-    folderTitle: target.title,
-    order: index ?? nextOrder(target),
+    folderPath: target.path,
+    order: index ?? nextOrder(folderId),
   });
 }
 
-/** The position after the last bookmark in a folder. */
-function nextOrder(folder: Folder): number {
-  return folder.items.reduce(
-    (next, item) => Math.max(next, (item.order ?? -1) + 1),
-    0,
-  );
+/** The position after the last link or subfolder. */
+function nextOrder(parentId: string | undefined): number {
+  const { byId, children } = getFolderIndex(state.get("folders"));
+  const links = parentId === undefined
+    ? state.get("bookmarks").filter((bookmark) => bookmark.folderId === undefined)
+    : byId.get(parentId)?.items ?? [];
+  let next = 0;
+  for (const item of links) next = Math.max(next, (item.order ?? -1) + 1);
+  for (const folder of children.get(parentId) ?? []) next = Math.max(next, (folder.order ?? -1) + 1);
+  return next;
 }
 
 /**
@@ -420,28 +412,43 @@ function restoreExtras(
  * down one place, the same way Chrome does when it is created there.
  */
 function insertBookmark(item: BookmarkItem): void {
-  const position = item.order ?? 0;
-  const shift = (other: BookmarkItem): BookmarkItem =>
-    other.folderId === item.folderId &&
-    other.order !== undefined &&
-    other.order >= position
-      ? { ...other, order: other.order + 1 }
-      : other;
+  const bookmarks = state.get("bookmarks");
+  if (bookmarks.some((bookmark) => bookmark.id === item.id)) return;
 
-  state.set("bookmarks", [...state.get("bookmarks").map(shift), item]);
+  const position = item.order ?? 0;
+  const shift = (order: number) => order >= position ? order + 1 : order;
+  const move = (bookmark: BookmarkItem) =>
+    bookmark.folderId === item.folderId ? withOrder(bookmark, shift) : bookmark;
+  state.set("bookmarks", [...bookmarks.map(move), item]);
   state.set(
     "folders",
-    state.get("folders").map((folder) =>
-      folder.id === item.folderId
-        ? {
-            ...folder,
-            items: [...folder.items.map(shift), item].sort(
-              (a, b) => (a.order ?? 0) - (b.order ?? 0),
-            ),
-          }
-        : folder,
-    ),
+    state.get("folders").map((folder) => {
+      if (folder.id === item.folderId) {
+        const items = [...folder.items.map(move), item].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+        return { ...folder, items };
+      }
+      return folder.parentId === item.folderId ? withOrder(folder, shift) : folder;
+    }),
   );
+}
+
+function detachBookmark(item: BookmarkItem): void {
+  const shift = (order: number) => item.order !== undefined && order > item.order ? order - 1 : order;
+  const move = (bookmark: BookmarkItem) =>
+    bookmark.folderId === item.folderId ? withOrder(bookmark, shift) : bookmark;
+  const withoutItem = (bookmark: BookmarkItem) => bookmark.id !== item.id;
+
+  state.set("bookmarks", state.get("bookmarks").filter(withoutItem).map(move));
+  state.set("folders", state.get("folders").map((folder) => {
+    if (folder.id === item.folderId) return { ...folder, items: folder.items.filter(withoutItem).map(move) };
+    return folder.parentId === item.folderId ? withOrder(folder, shift) : folder;
+  }));
+}
+
+function withOrder<T extends Pick<Folder, "order">>(item: T, adjust: (order: number) => number): T {
+  if (item.order === undefined) return item;
+  const order = adjust(item.order);
+  return order === item.order ? item : { ...item, order };
 }
 
 function insertAt<T>(items: readonly T[], index: number, item: T): T[] {
@@ -484,17 +491,8 @@ function removeFavorite(id: string): void {
 }
 
 function removeBookmark(id: string): void {
-  state.set(
-    "bookmarks",
-    state.get("bookmarks").filter((bookmark) => bookmark.id !== id),
-  );
-  state.set(
-    "folders",
-    state.get("folders").map((folder) => ({
-      ...folder,
-      items: folder.items.filter((bookmark) => bookmark.id !== id),
-    })),
-  );
+  const bookmark = state.get("bookmarks").find((item) => item.id === id);
+  if (bookmark) detachBookmark(bookmark);
   state.set(
     "pinnedIds",
     state.get("pinnedIds").filter((pinnedId) => pinnedId !== id),
@@ -547,10 +545,9 @@ async function reorderBrowserBookmark(
   const to = target.order;
   if (from === undefined || to === undefined || from === to) return;
 
+  const shift = (order: number) => indexAfterMove(order, from, to);
   const move = (item: BookmarkItem): BookmarkItem =>
-    item.folderId === parentId && item.order !== undefined
-      ? { ...item, order: indexAfterMove(item.order, from, to) }
-      : item;
+    item.folderId === parentId ? withOrder(item, shift) : item;
 
   state.set("bookmarks", previousBookmarks.map(move));
   state.set(
@@ -563,7 +560,7 @@ async function reorderBrowserBookmark(
               .map(move)
               .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
           }
-        : folder,
+        : folder.parentId === parentId ? withOrder(folder, shift) : folder,
     ),
   );
 

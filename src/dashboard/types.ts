@@ -1,4 +1,4 @@
-import type { BookmarkItem, DashboardSettings, Folder } from '../types';
+import type { BookmarkItem, DashboardSettings } from '../types';
 
 export type DashboardView = DashboardSettings['dashboardView'];
 export type CardDensity = DashboardSettings['cardDensity'];
@@ -18,7 +18,6 @@ export type VisibleDashboardData = {
   itemsPerPage: number;
   favorites: BookmarkItem[];
   bookmarks: BookmarkItem[];
-  folders: Folder[];
 };
 
 export type DragState = {
