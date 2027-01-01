@@ -29,6 +29,7 @@ export interface DashboardSettings {
   showGreeting: boolean;
   showClock: boolean;
   showSearch: boolean;
+  googleAutocomplete: boolean;
   gridRows: number;
   gridColumns: number;
   cardDensity: 'comfortable' | 'compact';

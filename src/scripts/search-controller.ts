@@ -4,7 +4,7 @@ import {
     type SearchEngineId,
 } from "../config";
 import { getSearchEngine } from "./search-engines";
-import { SearchResultRenderer, type SearchResult } from "./search-results";
+import { SearchResultRenderer, type SearchResult, type SuggestionStatus } from "./search-results";
 import { recognizeUrl } from "./url-utils";
 import { fetchSearchSuggestions } from "./suggestions";
 
@@ -14,6 +14,8 @@ export interface SearchControllerOptions {
     input: HTMLInputElement;
     renderer: SearchResultRenderer;
     getEngineId: () => SearchEngineId;
+    googleAutocompleteEnabled: () => boolean;
+    findSavedLinks: (query: string, directUrl: string | null) => SearchResult[];
     onSearch: (value: string, openInNewTab: boolean) => void;
 }
 
@@ -21,16 +23,21 @@ export class SearchController {
     private readonly input: HTMLInputElement;
     private readonly renderer: SearchResultRenderer;
     private readonly getEngineId: () => SearchEngineId;
+    private readonly googleAutocompleteEnabled: SearchControllerOptions["googleAutocompleteEnabled"];
+    private readonly findSavedLinks: SearchControllerOptions["findSavedLinks"];
     private readonly onSearch: (value: string, openInNewTab: boolean) => void;
     private readonly debouncedRefresh: DebouncedFunction<() => void>;
     private abortController: AbortController | null = null;
-    private requestId = 0;
-    private blurTimer: ReturnType<typeof setTimeout> | undefined;
+    private savedResults: SearchResult[] = [];
+    private webSuggestions: string[] = [];
+    private status: SuggestionStatus = "ready";
 
     constructor(options: SearchControllerOptions) {
         this.input = options.input;
         this.renderer = options.renderer;
         this.getEngineId = options.getEngineId;
+        this.googleAutocompleteEnabled = options.googleAutocompleteEnabled;
+        this.findSavedLinks = options.findSavedLinks;
         this.onSearch = options.onSearch;
         this.debouncedRefresh = debounce(() => void this.refresh(), DEBOUNCE_MS);
         this.bindEvents();
@@ -39,21 +46,22 @@ export class SearchController {
     cancel(): void {
         this.abortController?.abort();
         this.abortController = null;
-        this.requestId++;
         this.debouncedRefresh.cancel();
     }
 
-    refreshNow(): void {
-        this.debouncedRefresh.cancel();
-        void this.refresh();
+    refreshSettings(): void {
+        if (document.activeElement === this.input) this.startSearch();
+    }
+
+    refreshSavedLinks(): void {
+        const query = this.input.value.trim();
+        if (!query || document.activeElement !== this.input) return;
+        this.savedResults = this.findSavedLinks(query, recognizeUrl(query));
+        this.renderResults(query);
     }
 
     destroy(): void {
         this.cancel();
-
-        if (this.blurTimer !== undefined) {
-            clearTimeout(this.blurTimer);
-        }
 
         this.input.removeEventListener("input", this.handleInputEvent);
         this.input.removeEventListener("keydown", this.handleKeyDownEvent);
@@ -69,25 +77,30 @@ export class SearchController {
     }
 
     private readonly handleInputEvent = (): void => {
+        this.startSearch(true);
+    };
+
+    private startSearch(resetSelection = false): void {
+        this.cancel();
         const query = this.input.value.trim();
 
         if (!query) {
-            this.cancel();
             this.renderer.clear();
             return;
         }
 
-        if (recognizeUrl(query)) {
-            this.cancel();
-            this.renderer.setResults([this.createResult(query, true)]);
-            return;
-        }
-
-        this.renderer.setResults([this.createResult(query, true)], "loading");
-        this.debouncedRefresh();
-    };
+        const directUrl = recognizeUrl(query);
+        const fetchSuggestions = !directUrl && this.googleAutocompleteEnabled();
+        this.savedResults = this.findSavedLinks(query, directUrl);
+        this.webSuggestions = [];
+        this.status = fetchSuggestions ? "loading" : "ready";
+        this.renderResults(query, resetSelection);
+        if (fetchSuggestions) this.debouncedRefresh();
+    }
 
     private readonly handleKeyDownEvent = (event: KeyboardEvent): void => {
+        if (event.isComposing) return;
+
         switch (event.key) {
             case "ArrowDown":
                 event.preventDefault();
@@ -97,84 +110,67 @@ export class SearchController {
                 event.preventDefault();
                 this.renderer.moveSelection(-1);
                 break;
-            case "Enter":
-                if (!event.isComposing) {
-                    event.preventDefault();
-                    const selected = this.renderer.getSelectedResult();
-                    this.onSearch(
-                        selected?.value ?? this.input.value.trim(),
-                        event.ctrlKey || event.metaKey,
-                    );
-                }
+            case "Enter": {
+                event.preventDefault();
+                const selected = this.renderer.getSelectedResult();
+                this.onSearch(
+                    selected?.value ?? this.input.value.trim(),
+                    event.ctrlKey || event.metaKey,
+                );
                 break;
-            case "Escape":
-                this.renderer.hide();
-                break;
+            }
         }
     };
 
     private readonly handleFocus = (): void => {
-        if (this.input.value.trim() && this.renderer.getSelectedResult()) {
-            this.renderer.show();
-            if (!recognizeUrl(this.input.value.trim())) this.debouncedRefresh();
-        }
+        this.startSearch(true);
     };
 
     private readonly handleBlur = (): void => {
         this.cancel();
-        if (this.blurTimer !== undefined) {
-            clearTimeout(this.blurTimer);
-        }
-
-        this.blurTimer = window.setTimeout(() => {
-            if (document.activeElement !== this.input) {
-                this.renderer.hide();
-            }
-        }, 0);
+        this.renderer.hide();
     };
 
     private async refresh(): Promise<void> {
         const query = this.input.value.trim();
-        const requestId = ++this.requestId;
+        if (!query || !this.googleAutocompleteEnabled() || document.activeElement !== this.input) return;
 
-        if (!query) {
-            this.renderer.clear();
-            return;
-        }
-
-        this.abortController?.abort();
         const abortController = new AbortController();
         this.abortController = abortController;
 
         try {
             const suggestions = await fetchSearchSuggestions(query, abortController.signal);
 
-            if (!this.isCurrentRequest(query, requestId, abortController.signal)) {
-                return;
-            }
+            if (!this.isCurrentRequest(query, abortController.signal)) return;
 
-            const results = uniqueStrings([query, ...suggestions]).map((value, index) =>
-                this.createResult(value, index === 0),
-            );
-            this.renderer.setResults(results, suggestions.length === 0 ? "empty" : "ready");
+            this.webSuggestions = uniqueStrings([query, ...suggestions]).slice(1);
+            this.status = this.webSuggestions.length ? "ready" : "empty";
         } catch (error) {
-            if (!this.isCurrentRequest(query, requestId, abortController.signal)) {
-                return;
-            }
+            if (!this.isCurrentRequest(query, abortController.signal)) return;
 
             console.warn("[Search] Suggestions unavailable:", error);
-            this.renderer.setResults([this.createResult(query, true)], "unavailable");
+            this.status = "unavailable";
         }
+        this.renderResults(query);
     }
 
-    private isCurrentRequest(query: string, requestId: number, signal: AbortSignal): boolean {
-        return document.activeElement === this.input && !signal.aborted && requestId === this.requestId && this.input.value.trim() === query;
+    private isCurrentRequest(query: string, signal: AbortSignal): boolean {
+        return document.activeElement === this.input && !signal.aborted && this.input.value.trim() === query;
+    }
+
+    private renderResults(query: string, resetSelection = false): void {
+        this.renderer.setResults([
+            this.createResult(query, true),
+            ...this.savedResults,
+            ...this.webSuggestions.map((value) => this.createResult(value, false)),
+        ], this.status, resetSelection);
     }
 
     private createResult(value: string, isQuery: boolean): SearchResult {
         const directUrl = recognizeUrl(value);
 
         return {
+            key: isQuery ? "query" : `suggestion:${value}`,
             name: value,
             value: directUrl ?? value,
             directLink: Boolean(directUrl),

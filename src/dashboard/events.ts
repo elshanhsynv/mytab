@@ -93,7 +93,10 @@ async function openSettings(): Promise<void> {
     settingsPreview.start();
     showSettingsModal({
       settings: original,
-      onPreview: (settings) => state.set("settings", settings),
+      onPreview: (settings) => state.set("settings", {
+        ...settings,
+        googleAutocomplete: original.googleAutocomplete,
+      }),
       onSave: (settings) => {
         settingsPreview.end();
         state.set("settings", settings);

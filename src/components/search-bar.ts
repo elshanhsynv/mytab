@@ -1,6 +1,7 @@
 import type { SearchEngineId } from "../config";
 import { state } from "../core/state";
 import { SearchController } from "../scripts/search-controller";
+import { findSavedLinks } from "../scripts/saved-link-search";
 import {
     SEARCH_ENGINES,
     SEARCH_ENGINE_OPTIONS,
@@ -15,7 +16,7 @@ import { showToast } from "../dashboard/toast";
 import { icons } from "./icons";
 import { debounce } from "../utils/debounce";
 
-const SEARCH_PLACEHOLDER = "Search or type a URL";
+const SEARCH_PLACEHOLDER = "Search saved links or the web";
 const DASHBOARD_FILTER_DELAY_MS = 80;
 
 const styles = {
@@ -90,6 +91,10 @@ export function createSearchBar(signal: AbortSignal): HTMLElement {
         input: searchInput,
         renderer,
         getEngineId: () => currentEngineId,
+        googleAutocompleteEnabled: () => state.get("settings").googleAutocomplete,
+        findSavedLinks: (query, directUrl) => findSavedLinks(
+            query, state.get("favorites"), state.get("bookmarks"), directUrl,
+        ),
         onSearch: (query, openInNewTab) => {
             if (query) {
                 searchOrNavigate(query, currentEngineId, openInNewTab);
@@ -118,12 +123,10 @@ export function createSearchBar(signal: AbortSignal): HTMLElement {
     };
 
     const selectEngine = (engineId: SearchEngineId): void => {
-        currentEngineId = engineId;
         state.set("settings", {
             ...state.get("settings"),
             defaultSearchEngine: engineId,
         });
-        controller.refreshNow();
         searchInput.focus();
         showToast(`${SEARCH_ENGINES[engineId].name} is now your default search engine`);
     };
@@ -144,18 +147,22 @@ export function createSearchBar(signal: AbortSignal): HTMLElement {
     });
     searchEngineContainer.append(engineDropdown.element);
 
-    const unsubscribeSettings = state.subscribe("settings", (settings) => {
-        if (settings.defaultSearchEngine === currentEngineId) {
-            return;
+    const unsubscribeSettings = state.subscribe("settings", (settings, previous) => {
+        const engineChanged = settings.defaultSearchEngine !== currentEngineId;
+        if (engineChanged) {
+            currentEngineId = settings.defaultSearchEngine;
+            engineDropdown?.setValue(currentEngineId);
         }
 
-        currentEngineId = settings.defaultSearchEngine;
-        engineDropdown?.setValue(currentEngineId);
-        controller.refreshNow();
+        if (engineChanged || settings.googleAutocomplete !== previous.googleAutocomplete) {
+            controller.refreshSettings();
+        }
     });
+    const unsubscribeFavorites = state.subscribe("favorites", () => controller.refreshSavedLinks());
+    const unsubscribeBookmarks = state.subscribe("bookmarks", () => controller.refreshSavedLinks());
 
     const onInputKeyDown = (event: KeyboardEvent): void => {
-        if (event.key !== "Escape" || !searchInput.value) {
+        if (event.isComposing || event.key !== "Escape" || !searchInput.value) {
             return;
         }
 
@@ -208,6 +215,8 @@ export function createSearchBar(signal: AbortSignal): HTMLElement {
             clearButton.removeEventListener("click", onClear);
             document.removeEventListener("keydown", onDocumentKeyDown);
             unsubscribeSettings();
+            unsubscribeFavorites();
+            unsubscribeBookmarks();
             syncDashboardQuery.cancel();
             // Any replacement search bar starts empty, so drop the old filter too.
             state.set("searchQuery", "");

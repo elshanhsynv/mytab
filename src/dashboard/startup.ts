@@ -45,12 +45,14 @@ export async function initDashboard(appRoot: HTMLElement): Promise<void> {
 function loadWhenNeeded(appRoot: HTMLElement): Promise<void> | undefined {
   const waiting: Unsubscribe[] = [];
   const start = () => {
-    if (document.hidden || !needsBookmarks(state.getState())) return;
+    const current = state.getState();
+    if (document.hidden || (!needsBookmarks(current) && !current.searchQuery.trim())) return;
     for (const stop of waiting) stop();
 
     // Start sync with the first read so a change during loading is replayed.
-    const initial = bookmarkService.getDashboardBookmarks().then((data) => {
-      state.init(data);
+    const initial = bookmarkService.getDashboardBookmarks().then(({ bookmarks, folders }) => {
+      state.set('folders', folders);
+      state.set('bookmarks', bookmarks);
       finishLoadingBookmarks(appRoot);
     });
     syncBrowserBookmarks(initial);
@@ -60,7 +62,7 @@ function loadWhenNeeded(appRoot: HTMLElement): Promise<void> | undefined {
   const initial = start();
   if (initial) return initial;
 
-  // Populated Favorites needs no tree. The welcome panel needs the count.
+  // The tree is only needed when a visible view or a search requests it.
   document.addEventListener('visibilitychange', start);
   waiting.push(
     () => document.removeEventListener('visibilitychange', start),

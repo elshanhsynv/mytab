@@ -1,4 +1,5 @@
 export interface SearchResult {
+    key: string;
     name: string;
     value: string;
     directLink: boolean;
@@ -33,19 +34,25 @@ export class SearchResultRenderer {
         this.container.addEventListener("auxclick", this.preventMiddleMouse);
     }
 
-    setResults(results: SearchResult[], status: SuggestionStatus = "ready"): void {
-        this.results = results;
+    setResults(results: SearchResult[], status: SuggestionStatus = "ready", resetSelection = false): void {
+        const selectedKey = resetSelection ? undefined : this.getSelectedResult()?.key;
+        const selectedIndex = results.findIndex((result) => result.key === selectedKey);
+        this.results = results.slice(0, MAX_RESULTS);
+        if (selectedIndex >= MAX_RESULTS) {
+            // Late saved links can push an already selected suggestion past the limit.
+            this.results[MAX_RESULTS - 1] = results[selectedIndex];
+        }
         this.status = status;
-        this.selectedIndex = clampIndex(this.selectedIndex, this.visibleCount);
+        this.selectedIndex = Math.max(0, Math.min(selectedIndex, MAX_RESULTS - 1));
         this.render();
     }
 
     moveSelection(delta: number): void {
-        if (this.visibleCount === 0) {
+        if (this.results.length === 0) {
             return;
         }
 
-        this.selectedIndex = (this.selectedIndex + delta + this.visibleCount) % this.visibleCount;
+        this.selectedIndex = (this.selectedIndex + delta + this.results.length) % this.results.length;
         this.renderSelectionOnly(true);
     }
 
@@ -53,7 +60,7 @@ export class SearchResultRenderer {
         return this.results[this.selectedIndex];
     }
 
-    show(): void {
+    private show(): void {
         this.container.classList.remove("hidden");
         this.input.setAttribute("aria-expanded", "true");
     }
@@ -77,10 +84,6 @@ export class SearchResultRenderer {
         this.container.removeEventListener("mouseup", this.preventMiddleMouse);
         this.container.removeEventListener("auxclick", this.preventMiddleMouse);
         this.clear();
-    }
-
-    private get visibleCount(): number {
-        return Math.min(this.results.length, MAX_RESULTS);
     }
 
     private readonly handleMouseDown = (event: MouseEvent): void => {
@@ -111,11 +114,10 @@ export class SearchResultRenderer {
     };
 
     private render(): void {
-        const visible = this.results.slice(0, MAX_RESULTS);
         const query = this.input.value.trim();
         const fragment = document.createDocumentFragment();
 
-        visible.forEach((result, index) => {
+        this.results.forEach((result, index) => {
             fragment.append(this.createResultElement(result, index, query));
         });
 
@@ -126,13 +128,13 @@ export class SearchResultRenderer {
 
         this.container.replaceChildren(fragment);
 
-        if (visible.length === 0) {
+        if (this.results.length === 0) {
             this.hide();
             return;
         }
 
         this.show();
-        this.renderSelectionOnly();
+        this.renderSelectionOnly(this.selectedIndex > 0);
     }
 
     private renderSelectionOnly(scroll = false): void {
@@ -173,6 +175,7 @@ export class SearchResultRenderer {
         ].join(" ");
 
         const icon = document.createElement("span");
+        icon.setAttribute("aria-hidden", "true");
         icon.className = "flex size-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-sm text-white/55";
         icon.textContent = result.directLink ? "↗" : "⌕";
 
@@ -223,11 +226,11 @@ function getResultButton(target: EventTarget | null): HTMLButtonElement | null {
 function getStatusMessage(status: SuggestionStatus): Text | null {
     switch (status) {
         case "loading":
-            return document.createTextNode("Finding suggestions");
+            return document.createTextNode("Finding Google suggestions");
         case "empty":
-            return document.createTextNode("No suggestions found. Press Enter to search.");
+            return document.createTextNode("No Google suggestions found.");
         case "unavailable":
-            return document.createTextNode("Suggestions are unavailable. Press Enter to search.");
+            return document.createTextNode("Google suggestions are unavailable.");
         case "ready":
             return null;
     }
@@ -288,8 +291,4 @@ function getHighlightRanges(characters: string[], query: string): boolean[] {
     }
 
     return queryIndex === queryCharacters.length ? ranges : ranges.fill(false);
-}
-
-function clampIndex(index: number, length: number): number {
-    return length === 0 ? 0 : Math.min(Math.max(index, 0), length - 1);
 }

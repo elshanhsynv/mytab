@@ -40,6 +40,7 @@ export const APP_CONFIG = {
             showGreeting: false,
             showClock: true,
             showSearch: true,
+            googleAutocomplete: false,
             gridRows: 4,
             gridColumns: 7,
             cardDensity: "compact" as const,
