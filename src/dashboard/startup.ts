@@ -30,10 +30,10 @@ export async function initDashboard(appRoot: HTMLElement): Promise<void> {
     settings: startupData.settings,
   });
 
-  const initialBookmarks = loadWhenNeeded(appRoot);
+  const { initialBookmarks, loadBookmarks } = setupBookmarkLoading(appRoot);
   applyAppearance(startupData.settings);
   renderDashboard(appRoot);
-  bindDashboardEvents(appRoot);
+  bindDashboardEvents(appRoot, loadBookmarks);
   void subscribeState(appRoot);
   watchGridBreakpoints(appRoot);
   void hydrateWallpaper(startupData.settings, startupData.legacyWallpaperUrl).catch((error: unknown) => {
@@ -42,27 +42,36 @@ export async function initDashboard(appRoot: HTMLElement): Promise<void> {
   await initialBookmarks;
 }
 
-function loadWhenNeeded(appRoot: HTMLElement): Promise<void> | undefined {
+function setupBookmarkLoading(appRoot: HTMLElement) {
   const waiting: Unsubscribe[] = [];
-  const start = () => {
-    const current = state.getState();
-    if (document.hidden || (!needsBookmarks(current) && !current.searchQuery.trim())) return;
-    for (const stop of waiting) stop();
+  let initial: Promise<void> | undefined;
+  const loadBookmarks = (): Promise<void> => {
+    if (initial) return initial;
 
     // Start sync with the first read so a change during loading is replayed.
-    const initial = bookmarkService.getDashboardBookmarks().then(({ bookmarks, folders }) => {
+    const pending = bookmarkService.getDashboardBookmarks().then(({ bookmarks, folders }) => {
+      for (const stop of waiting) stop();
       state.set('folders', folders);
       state.set('bookmarks', bookmarks);
       finishLoadingBookmarks(appRoot);
     });
-    syncBrowserBookmarks(initial);
+    const stopSync = syncBrowserBookmarks(pending);
+    initial = pending.catch((error: unknown) => {
+      stopSync();
+      initial = undefined;
+      finishLoadingBookmarks(appRoot);
+      throw error;
+    });
     return initial;
   };
 
-  const initial = start();
-  if (initial) return initial;
+  const start = () => {
+    const current = state.getState();
+    if (document.hidden || (!needsBookmarks(current) && !current.searchQuery.trim())) return;
+    return loadBookmarks().catch((error: unknown) => console.error('Failed to load bookmarks.', error));
+  };
 
-  // The tree is only needed when a visible view or a search requests it.
+  // Views and search can start a read. The picker can request the same read directly.
   document.addEventListener('visibilitychange', start);
   waiting.push(
     () => document.removeEventListener('visibilitychange', start),
@@ -70,6 +79,7 @@ function loadWhenNeeded(appRoot: HTMLElement): Promise<void> | undefined {
     state.subscribe('favorites', start),
     state.subscribe('searchQuery', start),
   );
+  return { initialBookmarks: start(), loadBookmarks };
 }
 
 async function loadStartupData(): Promise<StartupData> {

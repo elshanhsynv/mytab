@@ -5,21 +5,11 @@ import { mockFolders } from './mock-data';
 type BookmarkTreeNode = ChromeBookmarkNode;
 
 async function getDashboardBookmarks(): Promise<{ bookmarks: BookmarkItem[]; folders: Folder[] }> {
-  if (!isExtension || !chrome?.bookmarks) {
-    return cloneMockData();
-  }
-
-  try {
-    return await readBrowserBookmarks();
-  } catch {
-    return cloneMockData();
-  }
+  return isExtension ? readBrowserBookmarks() : cloneMockData();
 }
 
 /**
- * Reads the browser's bookmark tree. Unlike getDashboardBookmarks it throws
- * on failure instead of falling back to sample data, so a failed refresh
- * never replaces real bookmarks.
+ * Reads the browser's bookmark tree. A failed read leaves the current data in place.
  */
 async function readBrowserBookmarks(): Promise<{ bookmarks: BookmarkItem[]; folders: Folder[] }> {
   if (!isExtension || !chrome?.bookmarks) {

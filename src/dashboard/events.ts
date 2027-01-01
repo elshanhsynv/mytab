@@ -4,6 +4,7 @@ import { delegate } from "../core/events";
 import { state } from "../core/state";
 import {
   addBookmarkToFolder,
+  addBookmarksToFavorites,
   addFavorite,
   addRecent,
   createBookmarkFolder,
@@ -19,19 +20,38 @@ import { showToast } from "./toast";
 import type { DashboardView, DragState } from "./types";
 import { DASHBOARD_VIEWS } from "./types";
 
-export function bindDashboardEvents(appRoot: HTMLElement): void {
-  bindModalEvents(appRoot);
+export function bindDashboardEvents(appRoot: HTMLElement, loadBookmarks: () => Promise<void>): void {
+  bindModalEvents(appRoot, loadBookmarks);
   bindNavigationEvents(appRoot);
   bindBookmarkEvents(appRoot, createDragState());
   bindKeyboardShortcuts(appRoot);
   bindGridKeyboard(appRoot);
 }
 
-function bindModalEvents(appRoot: HTMLElement): void {
+function bindModalEvents(appRoot: HTMLElement, loadBookmarks: () => Promise<void>): void {
   delegate(appRoot, '[data-action="add-favorite"]', "click", () => {
     showFavoriteModal({
       onSave: (favorite) => addFavorite(favorite),
     });
+  });
+
+  delegate(appRoot, '[data-action="choose-bookmarks"]', "click", async () => {
+    try {
+      const { showBookmarkPicker } = await import("../components/bookmark-picker");
+      showBookmarkPicker({
+        load: async () => {
+          await loadBookmarks();
+          return state.getState();
+        },
+        onAdd: (bookmarks) => {
+          const count = addBookmarksToFavorites(bookmarks);
+          showToast(count === 1 ? "Favorite added" : count > 1 ? `${count} favorites added` : "No new favorites to add");
+        },
+      });
+    } catch (error) {
+      console.error("Failed to open the bookmark picker.", error);
+      showToast("Couldn't open the bookmark picker");
+    }
   });
 
   delegate(appRoot, '[data-action="add-bookmark"]', "click", () => {

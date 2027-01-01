@@ -6,7 +6,7 @@ import {
 } from "../components/bookmark-grid";
 import { createClock } from "../components/clock";
 import { gridClass, renderFoldersView } from "../components/folder-view";
-import { createFavoritesWelcome } from "../components/favorites-welcome";
+import { createChooseBookmarksButton, createFavoritesWelcome } from "../components/favorites-welcome";
 import { createGreeting } from "../components/greeting";
 import { createPagination } from "../components/pagination";
 import { createSearchBar } from "../components/search-bar";
@@ -50,8 +50,7 @@ let loadingBookmarks = true;
 
 // The empty Favorites welcome panel includes the Chrome bookmark count.
 export function needsBookmarks(current: Readonly<AppState>): boolean {
-    return current.settings.dashboardView !== "favorites" ||
-        (!current.favorites.length && !current.searchQuery.trim());
+    return current.settings.dashboardView !== "favorites";
 }
 
 export function finishLoadingBookmarks(appRoot: HTMLElement): void {
@@ -261,7 +260,7 @@ function renderFavoritesView(
     const isSearching = current.searchQuery.trim().length > 0;
 
     if (sites.length === 0 && !isSearching) {
-        return createSection("", createFavoritesWelcome(current.bookmarks.length));
+        return createSection("", createFavoritesWelcome());
     }
     const page = getDashboardPageWindow(
         "favorites",
@@ -286,7 +285,7 @@ function renderFavoritesView(
         );
     }
 
-    return createPaginatedSection(
+    const section = createPaginatedSection(
         grid,
         page,
         "No favorites match your search.",
@@ -297,6 +296,13 @@ function renderFavoritesView(
         },
         signal,
     );
+    if (!isSearching) {
+        const actions = document.createElement("div");
+        actions.className = "mt-4 flex justify-center";
+        actions.append(createChooseBookmarksButton());
+        section.append(actions);
+    }
+    return section;
 }
 
 function renderBookmarksView(
