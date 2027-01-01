@@ -5,13 +5,13 @@ const styles = {
         "flex flex-col items-center text-center text-white select-none",
 
     time:
-        "inline-flex items-baseline text-[clamp(4.5rem,10vw,8.5rem)] font-extralight leading-[0.88] tracking-[-0.055em] tabular-nums",
+        "inline-flex items-baseline text-[clamp(4.5rem,10vw,8.5rem)] font-[350] leading-[0.88] tracking-[-0.065em] pe-[0.065em] tabular-nums",
 
     period:
-        "ml-2 text-[clamp(1rem,1.8vw,1.5rem)] font-medium tracking-[-0.01em] text-white/55 sm:ml-3",
+        "ml-2 text-[clamp(1rem,1.8vw,1.5rem)] font-medium tracking-[-0.01em] text-white/85 sm:ml-3",
 
     date:
-        "mt-5 text-sm font-medium tracking-[0.01em] text-white/65 sm:mt-6 sm:text-base",
+        "mt-5 text-sm font-medium tracking-[0.015em] text-white/90 sm:mt-6 sm:text-[17px]",
 };
 
 export function createClock(
@@ -46,7 +46,7 @@ export function createClock(
             const clockText = parts
                 .filter((part) => part.type !== "dayPeriod")
                 .map((part) => part.value)
-                .join("");
+                .join("").trim();
 
             const period =
                 parts.find((part) => part.type === "dayPeriod")?.value ?? "";

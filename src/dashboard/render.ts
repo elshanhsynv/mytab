@@ -171,7 +171,11 @@ export function renderSections(appRoot: HTMLElement): void {
     }
 
     content.classList.toggle("dashboard-content--settled", !animate);
+    const restoreViewFocus = content.contains(document.activeElement) && document.activeElement?.closest("[data-view]");
     content.replaceChildren(fragment);
+    if (restoreViewFocus) {
+        content.querySelector<HTMLButtonElement>('[data-view][aria-pressed="true"]')?.focus({ preventScroll: true });
+    }
 }
 
 export function applyAppearance(settings: DashboardSettings): void {
@@ -316,7 +320,7 @@ function renderBookmarksView(
     return createPaginatedSection(
         grid,
         page,
-        "No bookmarks match your search.",
+        current.searchQuery.trim() ? "No bookmarks match your search." : "Bookmarks you save in your browser will appear here.",
         (selectedPage) => {
             dashboardPages.bookmarks = selectedPage;
             animateNextSections = true;

@@ -160,3 +160,19 @@
     outline: 2px dashed rgb(196 181 253 / 0.9);
     outline-offset: 3px;
 }
+
+@layer base {
+    html { color-scheme: dark; }
+    button:enabled, label:has(input[type="radio"]) { cursor: pointer; }
+    button, a { touch-action: manipulation; }
+    :focus-visible { outline: 2px solid #bfdbfe; outline-offset: 3px; }
+    [role="dialog"] { overscroll-behavior: contain; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 1ms !important;
+        transition-duration: 1ms !important;
+        animation-delay: 0ms !important;
+    }
+}

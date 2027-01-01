@@ -34,6 +34,7 @@ function createViewButton(
 
   button.type = "button";
   button.dataset.view = view;
+  button.setAttribute("aria-pressed", String(isActive));
   button.textContent = VIEW_LABELS[view];
   button.className = `${styles.button} ${isActive ? styles.buttonActive : ""}`;
 
