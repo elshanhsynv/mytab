@@ -61,14 +61,29 @@ test('late publishers cannot overwrite a newer snapshot after an edit or a resta
   assert.equal(await worker(session).read(), 'fresh');
 });
 
+test('concurrent tabs share a single session restore', async () => {
+  let reads = 0;
+  const current = worker({
+    async get(key) {
+      reads++;
+      return { [key]: 'saved' };
+    },
+  });
+  const results = await Promise.all(Array.from({ length: 10 }, current.read));
+  assert.deepEqual(results, Array(10).fill('saved'));
+  assert.equal(reads, 1);
+});
+
 test('an edit during session restore discards the old result', async () => {
   const session = memory();
   const old = worker(session);
   old.publish((await old.read()).version, 'old');
   const next = worker(session);
   const pending = next.read();
+  const concurrent = next.read();
   next.events.onRemoved();
   assert.ok((await pending).version);
+  assert.equal((await concurrent).version, (await pending).version);
 });
 
 test('quota failure keeps the live copy and allows a cold read on restart', async () => {
