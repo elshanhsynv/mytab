@@ -24,10 +24,6 @@ export function getGridPageSize(rows: number, columns: number): number {
   return clampGridRows(rows) * getVisibleColumns(columns);
 }
 
-export function getDashboardItems(current: Pick<AppState, 'bookmarks' | 'favorites'>): BookmarkItem[] {
-  return [...current.favorites, ...current.bookmarks];
-}
-
 export function getDashboardFolders({ folders, searchQuery }: Readonly<AppState>): Folder[] {
   // Empty folders stay visible so bookmarks can be added outside a search.
   if (!searchQuery.trim()) return folders;

@@ -109,14 +109,25 @@ function watchBookmarks(onChange: () => void): () => void {
   };
 }
 
+// Edits and sync replace the source arrays. Retain only the latest result per list.
+const lastSearch = new WeakMap<BookmarkItem[], { query: string; matches: BookmarkItem[] }>();
+
 function search(bookmarks: BookmarkItem[], query: string): BookmarkItem[] {
   const normalized = query.trim().toLowerCase();
-  if (!normalized) return bookmarks;
+  if (!normalized) {
+    lastSearch.delete(bookmarks);
+    return bookmarks;
+  }
 
-  return bookmarks.filter((bookmark) => {
+  const previous = lastSearch.get(bookmarks);
+  if (previous?.query === normalized) return previous.matches;
+  const candidates = previous && normalized.includes(previous.query) ? previous.matches : bookmarks;
+  const matches = candidates.filter((bookmark) => {
     const haystack = `${bookmark.title} ${bookmark.url} ${bookmark.folderTitle ?? ''}`.toLowerCase();
     return haystack.includes(normalized);
   });
+  lastSearch.set(bookmarks, { query: normalized, matches });
+  return matches;
 }
 
 async function updateBookmark(bookmark: BookmarkItem, changes: Partial<Pick<BookmarkItem, 'title' | 'url'>>): Promise<BookmarkItem> {
