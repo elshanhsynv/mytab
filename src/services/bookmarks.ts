@@ -1,6 +1,7 @@
 import { isExtension } from '../config';
 import type { BookmarkItem, Folder } from '../types';
 import { mockFolders } from './mock-data';
+import { readBookmarkTree } from './bookmark-tree';
 
 type BookmarkTreeNode = ChromeBookmarkNode;
 
@@ -16,20 +17,7 @@ async function readBrowserBookmarks(): Promise<{ bookmarks: BookmarkItem[]; fold
     throw new Error('Browser bookmarks are not available.');
   }
 
-  const tree = await getBookmarkTree(chrome.bookmarks);
-  const folders: Folder[] = [];
-  const bookmarks: BookmarkItem[] = [];
-
-  for (const root of tree) {
-    walk(root.children ?? [], folders, bookmarks);
-  }
-
-  // Keep loose bookmarks first and each folder together, even when a nested
-  // folder appears between two bookmarks in its parent.
-  for (const folder of folders) {
-    for (const item of folder.items) bookmarks.push(item);
-  }
-  return { bookmarks, folders };
+  return readBookmarkTree(await getBookmarkTree(chrome.bookmarks));
 }
 
 async function getBookmarkTree(api: NonNullable<ChromeGlobal['bookmarks']>): Promise<BookmarkTreeNode[]> {
@@ -113,7 +101,7 @@ function search(bookmarks: BookmarkItem[], query: string): BookmarkItem[] {
   if (previous?.query === normalized) return previous.matches;
   const candidates = previous && normalized.includes(previous.query) ? previous.matches : bookmarks;
   const matches = candidates.filter((bookmark) => {
-    const haystack = `${bookmark.title} ${bookmark.url} ${bookmark.folderTitle ?? ''}`.toLowerCase();
+    const haystack = `${bookmark.title} ${bookmark.url} ${bookmark.folderPath ?? ''}`.toLowerCase();
     return haystack.includes(normalized);
   });
   lastSearch.set(bookmarks, { query: normalized, matches });
@@ -158,18 +146,20 @@ async function createBookmark(bookmark: NewBookmark): Promise<string> {
 }
 
 /**
- * Creates an empty folder at the end of the bookmarks bar and returns its ID.
+ * Creates a folder in the given parent, defaulting to Chrome's bookmarks bar.
  */
-async function createFolder(title: string): Promise<string> {
-  if (!isExtension || !chrome?.bookmarks) return localId('folder');
+async function createFolder(title: string, parentId?: string): Promise<{ id: string; parentId?: string; order?: number }> {
+  if (!isExtension || !chrome?.bookmarks) return { id: localId('folder'), parentId };
 
-  // Chrome's root is "0". Only its immediate children are needed to find the bar.
-  const roots = await chrome.bookmarks.getChildren('0');
-  const bookmarksBar = roots.find((node) => !node.url);
-  if (!bookmarksBar) throw new Error('Could not find the bookmarks bar.');
+  if (!parentId) {
+    // Chrome's root is "0". Only its immediate children are needed to find the bar.
+    const roots = await chrome.bookmarks.getChildren('0');
+    parentId = roots.find((node) => !node.url)?.id;
+    if (!parentId) throw new Error('Could not find the bookmarks bar.');
+  }
 
-  const node = await chrome.bookmarks.create({ parentId: bookmarksBar.id, title });
-  return node.id;
+  const node = await chrome.bookmarks.create({ parentId, title });
+  return { id: node.id, parentId, order: node.index };
 }
 
 /**
@@ -198,48 +188,6 @@ async function moveBookmark(id: string, parentId: string, fromIndex: number, toI
   // out, so moving it later in the same folder needs one extra slot.
   const index = toIndex > fromIndex ? toIndex + 1 : toIndex;
   await chrome.bookmarks.move(id, { parentId, index });
-}
-
-function walk(nodes: BookmarkTreeNode[], folders: Folder[], looseBookmarks: BookmarkItem[], parentFolder?: Folder): void {
-  for (const node of nodes) {
-    if (node.url) {
-      const item = toBookmark(node, parentFolder);
-      if (parentFolder) {
-        parentFolder.items.push(item);
-      } else {
-        looseBookmarks.push(item);
-      }
-      continue;
-    }
-
-    const children = node.children ?? [];
-    // Skip empty top-level folders such as an unused "Mobile bookmarks", but
-    // keep empty folders the user made, so bookmarks can be added to them.
-    if (!children.length && !parentFolder) continue;
-
-    const folder: Folder = {
-      id: node.id,
-      title: node.title || 'Untitled folder',
-      items: [],
-      order: node.index ?? folders.length,
-    };
-
-    folders.push(folder);
-    walk(children, folders, looseBookmarks, folder);
-  }
-}
-
-function toBookmark(node: BookmarkTreeNode, folder?: Folder): BookmarkItem {
-  return {
-    id: node.id,
-    title: node.title || node.url || 'Untitled',
-    url: node.url ?? '',
-    source: 'bookmark',
-    folderId: folder?.id,
-    folderTitle: folder?.title,
-    dateAdded: node.dateAdded,
-    order: node.index,
-  };
 }
 
 function cloneMockData(): { bookmarks: BookmarkItem[]; folders: Folder[] } {

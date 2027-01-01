@@ -1,5 +1,6 @@
 import type { AppState, BookmarkItem, Folder } from '../types';
 import { bookmarkService } from '../services/bookmarks';
+import { getFolderIndex, getFolderTrail } from '../utils/bookmark-folders';
 import { clampGridColumns, clampGridRows } from '../utils/dashboard-data';
 
 /**
@@ -24,12 +25,37 @@ export function getGridPageSize(rows: number, columns: number): number {
   return clampGridRows(rows) * getVisibleColumns(columns);
 }
 
-export function getDashboardFolders({ folders, searchQuery }: Readonly<AppState>): Folder[] {
-  // Empty folders stay visible so bookmarks can be added outside a search.
-  if (!searchQuery.trim()) return folders;
-  return folders
-    .map((folder) => ({ ...folder, items: bookmarkService.search(folder.items, searchQuery) }))
-    .filter((folder) => folder.items.length > 0);
+export function getFolderContents({ folders, bookmarks, activeFolderId, searchQuery }: Readonly<AppState>) {
+  const { byId, children } = getFolderIndex(folders);
+  const trail = getFolderTrail(byId, activeFolderId);
+  const active = trail.at(-1);
+  let childFolders = children.get(active?.id) ?? [];
+  let links = active?.items ?? bookmarks.filter((bookmark) => bookmark.folderId === undefined);
+  const query = searchQuery.trim().toLowerCase();
+
+  if (query) {
+    // Keep a branch visible when its path or anything below it matches.
+    const visible = new Set<string>();
+    const showBranch = (id: string | undefined) => {
+      while (id !== undefined && !visible.has(id)) {
+        visible.add(id);
+        id = byId.get(id)?.parentId;
+      }
+    };
+    for (const folder of folders) {
+      if (folder.path.toLowerCase().includes(query)) showBranch(folder.id);
+    }
+    for (const bookmark of bookmarkService.search(bookmarks, query)) showBranch(bookmark.folderId);
+
+    childFolders = childFolders.filter((folder) => visible.has(folder.id));
+    links = bookmarkService.search(links, query);
+  }
+
+  return {
+    trail,
+    children,
+    entries: [...childFolders, ...links].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+  };
 }
 
 // Edits and sync replace these arrays. Keep the sorted references only for

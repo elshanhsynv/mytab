@@ -191,6 +191,7 @@ export class SearchResultRenderer {
             const detail = document.createElement("span");
             detail.className = "mt-0.5 block truncate text-xs text-white/55";
             detail.textContent = result.detail;
+            detail.title = result.detail;
             content.append(detail);
         }
 

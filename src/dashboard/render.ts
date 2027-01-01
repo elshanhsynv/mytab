@@ -20,7 +20,7 @@ import { getWallpaperBackground } from "../services/wallpapers";
 import type { AppState, DashboardSettings } from "../types";
 import { getPageWindow, type PageWindow } from "../utils/pagination";
 import {
-    getDashboardFolders,
+    getFolderContents,
     getGridPageSize,
     getSortedBookmarks,
     sortLauncherItems,
@@ -132,9 +132,8 @@ export function renderSections(appRoot: HTMLElement): void {
         fragment.append(
             renderFoldersView(
                 {
-                    folders: visibleData.folders,
+                    ...getFolderContents(current),
                     pinnedIds: current.pinnedIds,
-                    activeFolderId: current.activeFolderId,
                     density: visibleData.settings.cardDensity,
                     columns: visibleData.settings.gridColumns,
                     rows: visibleData.settings.gridRows,
@@ -236,7 +235,6 @@ function getVisibleDashboardData(
     const bookmarks = view === "bookmarks"
         ? bookmarkService.search(getSortedBookmarks(current), current.searchQuery)
         : [];
-    const folders = view === "folders" ? getDashboardFolders(current) : [];
 
     return {
         settings,
@@ -246,7 +244,6 @@ function getVisibleDashboardData(
         ),
         favorites,
         bookmarks,
-        folders,
     };
 }
 

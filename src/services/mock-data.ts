@@ -6,6 +6,7 @@ export const mockFolders: Folder[] = [
   {
     id: 'folder-development',
     title: 'Development',
+    path: 'Development',
     order: 0,
     items: [
       bookmark('dev-1', 'MDN Web Docs', 'https://developer.mozilla.org', 'folder-development', 'Development', 0),
@@ -19,6 +20,7 @@ export const mockFolders: Folder[] = [
   {
     id: 'folder-design',
     title: 'Design',
+    path: 'Design',
     order: 1,
     items: [
       bookmark('design-1', 'Figma', 'https://www.figma.com', 'folder-design', 'Design', 0),
@@ -31,6 +33,7 @@ export const mockFolders: Folder[] = [
   {
     id: 'folder-social',
     title: 'Social',
+    path: 'Social',
     order: 2,
     items: [
       bookmark('social-1', 'GitHub', 'https://github.com', 'folder-social', 'Social', 0),
@@ -45,6 +48,7 @@ export const mockFolders: Folder[] = [
   {
     id: 'folder-news',
     title: 'News',
+    path: 'News',
     order: 3,
     items: [
       bookmark('news-1', 'The Verge', 'https://www.theverge.com', 'folder-news', 'News', 0),
@@ -63,7 +67,7 @@ function bookmark(
   title: string,
   url: string,
   folderId: string,
-  folderTitle: string,
+  folderPath: string,
   order: number
 ): BookmarkItem {
   return {
@@ -72,7 +76,7 @@ function bookmark(
     url,
     source: 'bookmark',
     folderId,
-    folderTitle,
+    folderPath,
     order,
     dateAdded: now - order * 86_400_000,
   };

@@ -166,6 +166,7 @@ export function createSearchBar(signal: AbortSignal): HTMLElement {
             return;
         }
 
+        event.preventDefault();
         onClear();
     };
 

@@ -378,6 +378,9 @@ function createFolderField(
   for (const folder of folders) {
     select.append(new Option(folder.title, folder.id, false, folder.id === selectedId));
   }
+  const showSelectedPath = () => { select.title = select.selectedOptions[0]?.text ?? ""; };
+  showSelectedPath();
+  select.addEventListener("change", showSelectedPath);
 
   label.append(text, select);
   return label;

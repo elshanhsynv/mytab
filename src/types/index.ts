@@ -8,7 +8,7 @@ export interface BookmarkItem {
   favicon?: string;
   pinned?: boolean;
   folderId?: string;
-  folderTitle?: string;
+  folderPath?: string;
   dateAdded?: number;
   order?: number;
 }
@@ -16,6 +16,8 @@ export interface BookmarkItem {
 export interface Folder {
   id: string;
   title: string;
+  parentId?: string;
+  path: string;
   items: BookmarkItem[];
   collapsed?: boolean;
   order?: number;

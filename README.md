@@ -8,7 +8,7 @@ My Tab is a fast, customizable Chrome new-tab extension built with TypeScript, v
 
 - **Search** Favorites and Chrome bookmarks from any dashboard view. The same field opens addresses, searches the web with Google, Bing, DuckDuckGo or Brave, and filters the visible tiles. Google autocomplete is available in Settings.
 - **Favorites**: your own shortcuts. Add links by hand or use **Choose from bookmarks** to search and add several Chrome bookmarks at once. Edit, pin, reorder by dragging, and remove favorites with Undo.
-- **Browser bookmarks** in a grid or by folder. Create bookmarks and folders, move bookmarks between folders, reorder, edit, and remove them with Undo. Changes are saved to Chrome, and changes made elsewhere in Chrome show up straight away.
+- **Browser bookmarks** in a grid or in Chrome’s nested folder hierarchy. Browse subfolders and bookmarks together, jump to an ancestor with breadcrumbs, and see full paths in search and when moving a bookmark. Create bookmarks and folders, reorder, edit, and remove bookmarks with Undo. Changes are saved to Chrome.
 - **Paging** with dots, the mouse, or the keyboard.
 - **Customization**: 7 built-in wallpapers or your own (URL or upload), a 12/24-hour clock, a greeting, grid size (up to 5 rows and 4–8 columns), and tile density.
 - **Backup**: export and import your settings and favorites as a JSON file.
@@ -20,7 +20,7 @@ My Tab is a fast, customizable Chrome new-tab extension built with TypeScript, v
 | `/` or `Ctrl`/`Cmd` + `K` | Focus the search bar |
 | `↑` / `↓` (in search) | Select a saved link, web search, or suggestion |
 | `Enter` / `Ctrl`/`Cmd` + `Enter` | Run the selected action in this tab / a new tab. The typed search or address is selected initially. |
-| `Esc` | Clear the search, or leave an open folder |
+| `Esc` | Clear the search, or go up one bookmark folder |
 | Arrow keys, `Home`, `End` | Move between tiles; past the first or last tile, turn the page |
 | `←` / `→` (focus outside the grid) | Previous / next page |
 | `Ctrl`/`Cmd` + `,` | Open settings |

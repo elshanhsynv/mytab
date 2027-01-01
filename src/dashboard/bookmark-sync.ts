@@ -1,6 +1,7 @@
 import { state } from '../core/state';
 import { bookmarkService } from '../services/bookmarks';
 import type { BookmarkItem, Folder } from '../types';
+import { getFolderIndex, getFolderTrail } from '../utils/bookmark-folders';
 import { debounce } from '../utils/debounce';
 import type { Unsubscribe } from './types';
 
@@ -79,12 +80,14 @@ function applyBrowserBookmarks(
   }
   if (keptRecent.length !== recent.length) state.set('recentlyVisited', keptRecent);
 
-  state.set('bookmarks', bookmarks);
-  state.set('folders', folders);
-
-  // Leave a folder that no longer exists.
+  // If Chrome removed the open folder, return to the nearest surviving ancestor.
   const activeFolderId = state.get('activeFolderId');
   if (activeFolderId && !folders.some((folder) => folder.id === activeFolderId)) {
-    state.set('activeFolderId', '');
+    const existing = new Set(folders.map((folder) => folder.id));
+    const previous = getFolderTrail(getFolderIndex(state.get('folders')).byId, activeFolderId);
+    const ancestor = previous.reverse().find((folder) => existing.has(folder.id));
+    state.set('activeFolderId', ancestor?.id ?? '');
   }
+  state.set('bookmarks', bookmarks);
+  state.set('folders', folders);
 }

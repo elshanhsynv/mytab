@@ -92,8 +92,8 @@ export function createBookmarkCard(
 
     // The full title (the tile may cut it off), then the site, and the folder
     // since the Bookmarks view mixes folders.
-    const where = bookmark.folderTitle
-        ? `${getDomain(bookmark.url)} · ${bookmark.folderTitle}`
+    const where = bookmark.folderPath
+        ? `${getDomain(bookmark.url)} · ${bookmark.folderPath}`
         : getDomain(bookmark.url);
     card.title = `${bookmark.title}
 ${where}`;
