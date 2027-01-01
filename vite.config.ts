@@ -8,6 +8,8 @@ export default defineConfig({
     plugins: [tailwindcss(), extensionManifestPlugin()],
     build: {
         rollupOptions: {
+            // Skip unused Lucide modules when resolving named icon imports.
+            experimental: { lazyBarrel: true },
             input: {
                 newtab: resolve(__dirname, "src/pages/newtab.html"),
             },
