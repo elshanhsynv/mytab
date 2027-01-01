@@ -18,7 +18,6 @@ import {
   sanitizeSettings,
   sanitizeStoredItems,
 } from "../utils/dashboard-data";
-import { getDashboardItems } from "./items";
 import { showToast } from "./toast";
 import type { ContextAction } from "./types";
 import { CONTEXT_ACTIONS } from "./types";
@@ -57,9 +56,8 @@ export async function handleContextAction(
 }
 
 export function findDashboardItem(id: string): BookmarkItem | undefined {
-  const bookmark = getDashboardItems(state.getState()).find(
-    (item) => item.id === id,
-  );
+  const matches = (item: BookmarkItem) => item.id === id;
+  const bookmark = state.get("favorites").find(matches) ?? state.get("bookmarks").find(matches);
   if (!bookmark) return undefined;
   return { ...bookmark, pinned: state.get("pinnedIds").includes(bookmark.id) };
 }
