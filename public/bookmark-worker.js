@@ -4,6 +4,7 @@ const session = chrome.storage?.session;
 const key = 'mytab_bookmark_snapshot';
 let version = crypto.randomUUID();
 let snapshot; // undefined before restore, null on a miss, otherwise serialized JSON
+let restoring;
 
 function invalidate() {
   version = crypto.randomUUID();
@@ -24,7 +25,10 @@ for (const event of [
 
 async function read() {
   if (snapshot === undefined) {
-    const saved = await session?.get(key).catch(() => null);
+    // Tabs opened together can share the same large session read.
+    restoring ??= session?.get(key).catch(() => null);
+    const saved = await restoring;
+    restoring = undefined;
     // A concurrent change or publication takes precedence over session storage.
     if (snapshot === undefined) snapshot = saved?.[key] ?? null;
   }
