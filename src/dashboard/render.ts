@@ -138,6 +138,7 @@ export function renderSections(appRoot: HTMLElement): void {
                     activeFolderId: current.activeFolderId,
                     density: visibleData.settings.cardDensity,
                     columns: visibleData.settings.gridColumns,
+                    rows: visibleData.settings.gridRows,
                     itemsPerPage: visibleData.itemsPerPage,
                     currentPage: folderPages.get(current.activeFolderId) ?? 0,
                     isSearching: current.searchQuery.trim().length > 0,
