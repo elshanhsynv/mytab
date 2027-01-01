@@ -74,13 +74,21 @@ export function createClock(
 
     };
 
-    render();
+    if (!settings.showClock) {
+        render();
+        return clock;
+    }
 
-    // The clock lives as long as the dashboard shell that owns it.
-    const interval = window.setInterval(render, 30_000);
-    signal.addEventListener("abort", () => window.clearInterval(interval), {
-        once: true,
-    });
+    let timer: number | undefined;
+    const refresh = () => {
+        window.clearTimeout(timer);
+        if (document.hidden || signal.aborted) return;
+        render();
+        timer = window.setTimeout(refresh, 60_000 - Date.now() % 60_000);
+    };
+    document.addEventListener("visibilitychange", refresh, { signal });
+    signal.addEventListener("abort", () => window.clearTimeout(timer), { once: true });
+    refresh();
 
     return clock;
 }
