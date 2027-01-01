@@ -1,16 +1,14 @@
 import { APP_CONFIG } from "../config";
 import { state } from "../core/state";
-import { storage } from "../core/storage";
 import {
   showFavoriteModal,
   type FavoriteFormValues,
 } from "../components/favorite-modal";
 import { bookmarkService } from "../services/bookmarks";
-import type { AppState, BookmarkItem, DashboardSettings, Folder } from "../types";
+import type { AppState, BookmarkItem, Folder } from "../types";
 import {
   createFavoriteId,
   getExportableSettings,
-  getSettingsForStorage,
   isRecord,
   isString,
   normalizeFavoriteUrl,
@@ -157,35 +155,6 @@ export function exportSettings(): void {
   link.download = "my-tab-settings.json";
   link.click();
   URL.revokeObjectURL(link.href);
-}
-
-export async function hydrateWallpaper(
-  settings: DashboardSettings,
-  legacyWallpaperUrl: string,
-): Promise<void> {
-  if (legacyWallpaperUrl) {
-    await Promise.all([
-      storage.set(APP_CONFIG.STORAGE_KEYS.WALLPAPER, legacyWallpaperUrl),
-      storage.set(
-        APP_CONFIG.STORAGE_KEYS.SETTINGS,
-        getSettingsForStorage(settings),
-      ),
-    ]);
-    return;
-  }
-
-  if (settings.wallpaperId !== "custom") return;
-
-  const wallpaperUrl = await storage.get<string>(
-    APP_CONFIG.STORAGE_KEYS.WALLPAPER,
-    "",
-  );
-  if (!wallpaperUrl) return;
-
-  const currentSettings = state.get("settings");
-  if (currentSettings.wallpaperUrl !== wallpaperUrl) {
-    state.set("settings", { ...currentSettings, wallpaperUrl });
-  }
 }
 
 export async function importSettings(file: File): Promise<void> {

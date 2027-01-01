@@ -13,7 +13,6 @@ import {
   sanitizeSettings,
   sanitizeStoredItems,
 } from '../utils/dashboard-data';
-import { hydrateWallpaper } from './actions';
 import { syncBrowserBookmarks } from './bookmark-sync';
 import { bindDashboardEvents } from './events';
 import { settingsPreview } from './settings-preview';
@@ -89,7 +88,10 @@ function subscribeState(appRoot: HTMLElement): Unsubscribe {
     state.subscribe('settings', (settings, previousSettings) => {
       // Previews from the open settings modal are shown but not saved.
       if (!settingsPreview.active) void persistSettings(settings);
-      applyAppearance(settings);
+      if (settings.wallpaperId !== previousSettings.wallpaperId ||
+          settings.wallpaperUrl !== previousSettings.wallpaperUrl) {
+        applyAppearance(settings);
+      }
       if (settingsAffectShell(settings, previousSettings)) {
         renderDashboard(appRoot);
       } else if (settingsAffectSections(settings, previousSettings)) {
@@ -135,8 +137,29 @@ function settingsAffectSections(
   );
 }
 
-/** The wallpaper URL last written, to skip rewriting a large data URL. */
+/** The wallpaper URL already in storage, including a restored data URL. */
 let savedWallpaperUrl: string | undefined;
+
+async function hydrateWallpaper(settings: DashboardSettings, legacyWallpaperUrl: string): Promise<void> {
+  if (legacyWallpaperUrl) {
+    await persistSettings(settings);
+    return;
+  }
+  if (settings.wallpaperId !== 'custom') return;
+
+  // An unrelated settings edit while loading must not erase the stored image.
+  savedWallpaperUrl = settings.wallpaperUrl;
+  const wallpaperUrl = await storage.get<string>(APP_CONFIG.STORAGE_KEYS.WALLPAPER, '');
+  const current = state.get('settings');
+  if (!wallpaperUrl || current.wallpaperId !== 'custom' ||
+      current.wallpaperUrl !== settings.wallpaperUrl) return;
+
+  // This finishes startup. Avoid sending the image back through the save listener.
+  savedWallpaperUrl = wallpaperUrl;
+  const restored = { ...current, wallpaperUrl };
+  state.init({ settings: restored });
+  applyAppearance(restored);
+}
 
 async function persistSettings(settings: DashboardSettings): Promise<void> {
   await persistSafely('settings', async () => {
