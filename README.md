@@ -6,7 +6,7 @@ My Tab is a fast, customizable Chrome new-tab extension built with TypeScript, v
 
 ## Features
 
-- **Search** the web with Google, Bing, DuckDuckGo or Brave, with autocomplete suggestions. Typing an address opens it directly, and typing also filters the tiles on the dashboard.
+- **Search** Favorites and Chrome bookmarks from any dashboard view. The same field opens addresses, searches the web with Google, Bing, DuckDuckGo or Brave, and filters the visible tiles. Google autocomplete is available in Settings.
 - **Favorites**: your own shortcuts. Add, edit, pin, reorder by dragging, and remove them with Undo.
 - **Browser bookmarks** in a grid or by folder. Create bookmarks and folders, move bookmarks between folders, reorder, edit, and remove them with Undo. Changes are saved to Chrome, and changes made elsewhere in Chrome show up straight away.
 - **Paging** with dots, the mouse, or the keyboard.
@@ -18,7 +18,8 @@ My Tab is a fast, customizable Chrome new-tab extension built with TypeScript, v
 | Keys | Action |
 | --- | --- |
 | `/` or `Ctrl`/`Cmd` + `K` | Focus the search bar |
-| `Enter` / `Ctrl`/`Cmd` + `Enter` | Search or open the address, in this tab / a new tab |
+| `↑` / `↓` (in search) | Select a saved link, web search, or suggestion |
+| `Enter` / `Ctrl`/`Cmd` + `Enter` | Run the selected action in this tab / a new tab. The typed search or address is selected initially. |
 | `Esc` | Clear the search, or leave an open folder |
 | Arrow keys, `Home`, `End` | Move between tiles; past the first or last tile, turn the page |
 | `←` / `→` (focus outside the grid) | Previous / next page |
@@ -80,13 +81,13 @@ Every CI run also uploads a ready-to-load build as the `my-tab-extension` artifa
 | `favicon` | Showing site icons from Chrome's own favicon cache |
 | `https://suggestqueries.google.com/*` | Fetching search suggestions |
 
-Your data stays in the browser on this computer; it is not synced. One exception: search suggestions come from Google, so whatever you type in the search bar is sent to Google as you type, whichever search engine you pick.
+Your data stays in the browser on this computer. Saved-link search runs locally. If you enable Google autocomplete in Settings, search text is sent to Google for suggestions regardless of your chosen search engine.
 
 ### Bookmark snapshots
 
 New tabs reuse a snapshot in memory until Chrome reports a bookmark change or import. The extension worker invalidates the snapshot even when no dashboard is open. A tab that needs fresh data reads Chrome directly and publishes its result when idle. Tabs opened together can read independently. Closing a tab before it publishes, exceeding the session quota, or restarting Chrome can cause another read.
 
-Run `node --test tests/bookmark-worker.test.mjs` to check invalidation, delayed responses, worker restarts and quota handling.
+Run `node --test` to check bookmark snapshot handling and saved-link search.
 
 ## Project structure
 

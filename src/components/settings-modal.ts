@@ -374,6 +374,7 @@ function buildDashboardSection(draft: DashboardSettings): string {
           ${toggleRow("showGreeting", "Show greeting", "Display a personalized greeting on your dashboard.", draft.showGreeting)}
           ${toggleRow("showClock", "Show clock", "Display the current time on your dashboard.", draft.showClock)}
           ${toggleRow("showSearch", "Show search bar", "Display the search bar on your dashboard.", draft.showSearch)}
+          ${toggleRow("googleAutocomplete", "Google autocomplete", "Send what you type to Google for web suggestions with any search engine.", draft.googleAutocomplete)}
         </div>
 
         <label class="${styles.field}" data-username-field ${draft.showGreeting ? "" : "hidden"}>
@@ -646,6 +647,7 @@ function applySettingsToForm(
     setCheckbox(form, "showGreeting", settings.showGreeting);
     setCheckbox(form, "showClock", settings.showClock);
     setCheckbox(form, "showSearch", settings.showSearch);
+    setCheckbox(form, "googleAutocomplete", settings.googleAutocomplete);
     setTextValue(form, "userName", settings.userName);
 
     const usernameField = root.querySelector<HTMLElement>(
@@ -741,6 +743,7 @@ function readSettingsFromForm(
         showGreeting: getFormBoolean(data, "showGreeting"),
         showClock: getFormBoolean(data, "showClock"),
         showSearch: getFormBoolean(data, "showSearch"),
+        googleAutocomplete: getFormBoolean(data, "googleAutocomplete"),
         userName: getFormString(data, "userName", draft.userName).trim(),
     };
 }
