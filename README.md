@@ -7,7 +7,7 @@ My Tab is a fast, customizable Chrome new-tab extension built with TypeScript, v
 ## Features
 
 - **Search** Favorites and Chrome bookmarks from any dashboard view. The same field opens addresses, searches the web with Google, Bing, DuckDuckGo or Brave, and filters the visible tiles. Google autocomplete is available in Settings.
-- **Favorites**: your own shortcuts. Add, edit, pin, reorder by dragging, and remove them with Undo.
+- **Favorites**: your own shortcuts. Add links by hand or use **Choose from bookmarks** to search and add several Chrome bookmarks at once. Edit, pin, reorder by dragging, and remove favorites with Undo.
 - **Browser bookmarks** in a grid or by folder. Create bookmarks and folders, move bookmarks between folders, reorder, edit, and remove them with Undo. Changes are saved to Chrome, and changes made elsewhere in Chrome show up straight away.
 - **Paging** with dots, the mouse, or the keyboard.
 - **Customization**: 7 built-in wallpapers or your own (URL or upload), a 12/24-hour clock, a greeting, grid size (up to 5 rows and 4–8 columns), and tile density.

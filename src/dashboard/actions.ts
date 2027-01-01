@@ -76,34 +76,45 @@ export function addFavorite(values: FavoriteFormValues): void {
     return;
   }
 
-  const favorite: BookmarkItem = {
+  const favorites = state.get("favorites");
+  state.set("favorites", [...favorites, createFavorite(title, url, favorites.length)]);
+  showToast("Favorite added");
+}
+
+function createFavorite(title: string, url: string, order: number): BookmarkItem {
+  return {
     id: createFavoriteId(),
     title,
     url,
     source: "favorite",
     dateAdded: Date.now(),
-    order: state.get("favorites").length,
+    order,
   };
-
-  state.set("favorites", [...state.get("favorites"), favorite]);
-  showToast("Favorite added");
 }
 
 /** Copies a browser bookmark into favorites; the bookmark itself stays. */
 function addBookmarkToFavorites(bookmark: BookmarkItem): void {
-  const url = normalizeFavoriteUrl(bookmark.url);
-  if (!url) {
-    // Favorites only hold http(s) addresses, not chrome:// or javascript: ones.
+  if (!normalizeFavoriteUrl(bookmark.url)) {
     showToast("Only web addresses can be favorites");
     return;
   }
 
-  if (state.get("favorites").some((favorite) => favorite.url === url)) {
-    showToast("Already in favorites");
-    return;
+  showToast(addBookmarksToFavorites([bookmark]) ? "Favorite added" : "Already in favorites");
+}
+
+export function addBookmarksToFavorites(bookmarks: readonly BookmarkItem[]): number {
+  const favorites = state.get("favorites");
+  const urls = new Set(favorites.map((favorite) => normalizeFavoriteUrl(favorite.url)));
+  const additions: BookmarkItem[] = [];
+  for (const bookmark of bookmarks) {
+    const url = normalizeFavoriteUrl(bookmark.url);
+    if (!url || urls.has(url)) continue;
+    urls.add(url);
+    additions.push(createFavorite(bookmark.title.trim() || url, url, favorites.length + additions.length));
   }
 
-  addFavorite({ title: bookmark.title, url });
+  if (additions.length > 0) state.set("favorites", [...favorites, ...additions]);
+  return additions.length;
 }
 
 export function updateFavorite(id: string, values: FavoriteFormValues): void {

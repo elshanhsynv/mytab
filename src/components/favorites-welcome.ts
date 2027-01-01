@@ -18,7 +18,7 @@ const styles = {
  * Shown instead of an empty Favorites grid, so a new user sees what the view
  * is for and can reach the bookmarks they already have.
  */
-export function createFavoritesWelcome(bookmarkCount: number): HTMLElement {
+export function createFavoritesWelcome(): HTMLElement {
   const panel = document.createElement("div");
   panel.className = styles.panel;
 
@@ -32,10 +32,7 @@ export function createFavoritesWelcome(bookmarkCount: number): HTMLElement {
 
   const text = document.createElement("p");
   text.className = styles.text;
-  text.textContent =
-    bookmarkCount > 0
-      ? "Enter a web address or add a site from its bookmark menu."
-      : "Add the sites you use most as favorites.";
+  text.textContent = "Add the sites you use most as favorites.";
 
   const actions = document.createElement("div");
   actions.className = styles.actions;
@@ -45,18 +42,18 @@ export function createFavoritesWelcome(bookmarkCount: number): HTMLElement {
   add.className = styles.primary;
   add.dataset.action = "add-favorite";
   add.innerHTML = `${icons.plus}<span>Add favorite</span>`;
-  actions.append(add);
-
-  if (bookmarkCount > 0) {
-    const browse = document.createElement("button");
-    browse.type = "button";
-    browse.className = styles.secondary;
-    // Handled by the same click delegation as the view tabs.
-    browse.dataset.view = "bookmarks";
-    browse.textContent = `Bookmarks (${bookmarkCount})`;
-    actions.append(browse);
-  }
+  actions.append(add, createChooseBookmarksButton());
 
   panel.append(icon, title, text, actions);
   return panel;
+}
+
+export function createChooseBookmarksButton(): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = styles.secondary;
+  button.dataset.action = "choose-bookmarks";
+  button.setAttribute("aria-haspopup", "dialog");
+  button.textContent = "Choose from bookmarks";
+  return button;
 }
