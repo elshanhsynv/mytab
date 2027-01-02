@@ -2,11 +2,11 @@ import { showContextMenu } from "../components/context-menu";
 import { showFavoriteModal } from "../components/favorite-modal";
 import { delegate } from "../core/events";
 import { state } from "../core/state";
+import { clearRecentlyOpened, recordRecentlyOpened, setRecentlyOpenedEnabled } from "../services/recently-opened";
 import {
   addBookmarkToFolder,
   addBookmarksToFavorites,
   addFavorite,
-  addRecent,
   createBookmarkFolder,
   exportSettings,
   findDashboardItem,
@@ -115,11 +115,13 @@ async function openSettings(): Promise<void> {
     settingsPreview.start();
     showSettingsModal({
       settings: original,
+      recentlyOpenedEnabled: state.get("recentlyOpened").enabled,
       onPreview: (settings) => state.set("settings", {
         ...settings,
         googleAutocomplete: original.googleAutocomplete,
       }),
-      onSave: (settings) => {
+      onSave: async (settings, recentlyOpenedEnabled) => {
+        if (recentlyOpenedEnabled !== undefined) await setRecentlyOpenedEnabled(recentlyOpenedEnabled);
         settingsPreview.end();
         state.set("settings", settings);
       },
@@ -128,6 +130,10 @@ async function openSettings(): Promise<void> {
         state.set("settings", original);
       },
       onExport: exportSettings,
+      onClearRecentlyOpened: async () => {
+        await clearRecentlyOpened();
+        showToast("Recently opened cleared");
+      },
       onImport: async (file) => {
         // Drop any unsaved preview; the import then sets what it contains.
         settingsPreview.end();
@@ -178,8 +184,23 @@ function bindBookmarkEvents(appRoot: HTMLElement, dragState: DragState): void {
       return;
     }
 
+    if (!(event instanceof MouseEvent) || event.defaultPrevented || !(target instanceof HTMLAnchorElement)) return;
+    if (!state.get("recentlyOpened").enabled) return;
     const bookmark = findDashboardItem(getBookmarkId(target));
-    if (bookmark) addRecent(bookmark);
+    const recorded = bookmark && recordRecentlyOpened(bookmark);
+    if (recorded && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+      // Let recording finish before a same-tab open unloads this dashboard.
+      const href = target.href;
+      event.preventDefault();
+      void recorded.then(() => { window.location.href = href; });
+    }
+  });
+
+  delegate(appRoot, ".bookmark-card", "auxclick", (event, target) => {
+    if (!(event instanceof MouseEvent) || event.button !== 1 || event.defaultPrevented) return;
+    if (!state.get("recentlyOpened").enabled) return;
+    const bookmark = findDashboardItem(getBookmarkId(target));
+    if (bookmark) void recordRecentlyOpened(bookmark);
   });
 
   delegate(appRoot, ".bookmark-card", "contextmenu", (event, target) => {

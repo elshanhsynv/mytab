@@ -48,6 +48,9 @@ interface ChromeGlobal {
   };
   storage?: {
     local: ChromeStorageArea;
+    onChanged: {
+      addListener(listener: (changes: Record<string, { newValue?: unknown }>, area: string) => void): void;
+    };
   };
 }
 

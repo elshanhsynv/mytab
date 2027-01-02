@@ -48,6 +48,7 @@ export function findSavedLinks(
         name: item.title.trim() || host,
         value: url,
         directLink: true,
+        bookmark: item,
         detail: [item.source === "favorite" ? "Favorite" : "Bookmark", item.folderPath, host]
             .filter(Boolean)
             .join(" · "),

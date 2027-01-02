@@ -7,7 +7,8 @@ import {
     SEARCH_ENGINE_OPTIONS,
 } from "../scripts/search-engines";
 import { searchOrNavigate } from "../scripts/search-or-navigate";
-import { SearchResultRenderer } from "../scripts/search-results";
+import { SearchResultRenderer, type SearchResult } from "../scripts/search-results";
+import { recordRecentlyOpened } from "../services/recently-opened";
 import {
     createDropdown,
     type Dropdown,
@@ -79,12 +80,20 @@ export function createSearchBar(signal: AbortSignal): HTMLElement {
     let currentEngineId = state.get("settings").defaultSearchEngine;
     let engineDropdown: Dropdown<SearchEngineId> | null = null;
 
+    const openResult = (result: SearchResult, openInNewTab: boolean): void => {
+        const recorded = result.bookmark && recordRecentlyOpened(result.bookmark);
+        if (recorded && !openInNewTab) {
+            const engineId = currentEngineId;
+            void recorded.then(() => searchOrNavigate(result.value, engineId));
+        } else {
+            searchOrNavigate(result.value, currentEngineId, openInNewTab);
+        }
+    };
+
     const renderer = new SearchResultRenderer({
         container: suggestionContainer,
         input: searchInput,
-        onSelect: (result, openInNewTab) => {
-            searchOrNavigate(result.value, currentEngineId, openInNewTab);
-        },
+        onSelect: openResult,
     });
 
     const controller = new SearchController({
@@ -95,11 +104,15 @@ export function createSearchBar(signal: AbortSignal): HTMLElement {
         findSavedLinks: (query, directUrl) => findSavedLinks(
             query, state.get("favorites"), state.get("bookmarks"), directUrl,
         ),
-        onSearch: (query, openInNewTab) => {
-            if (query) {
-                searchOrNavigate(query, currentEngineId, openInNewTab);
-            }
-        },
+        getRecentlyOpened: () => state.get("recentlyOpened").items.map((bookmark) => ({
+            key: `recent:${bookmark.url}`,
+            name: bookmark.title,
+            value: bookmark.url,
+            detail: bookmark.folderPath ?? new URL(bookmark.url).hostname,
+            directLink: true,
+            bookmark,
+        })),
+        onSelect: openResult,
     });
 
     const updateClearButton = (): void => {
@@ -160,14 +173,17 @@ export function createSearchBar(signal: AbortSignal): HTMLElement {
     });
     const unsubscribeFavorites = state.subscribe("favorites", () => controller.refreshSavedLinks());
     const unsubscribeBookmarks = state.subscribe("bookmarks", () => controller.refreshSavedLinks());
+    const unsubscribeRecent = state.subscribe("recentlyOpened", () => controller.refreshRecentlyOpened());
 
     const onInputKeyDown = (event: KeyboardEvent): void => {
-        if (event.isComposing || event.key !== "Escape" || !searchInput.value) {
-            return;
+        if (event.isComposing || event.key !== "Escape") return;
+        if (searchInput.value) {
+            event.preventDefault();
+            onClear();
+        } else if (renderer.isOpen) {
+            event.preventDefault();
+            renderer.hide();
         }
-
-        event.preventDefault();
-        onClear();
     };
 
     function onClear(): void {
@@ -178,6 +194,7 @@ export function createSearchBar(signal: AbortSignal): HTMLElement {
         syncDashboardQuery();
         syncDashboardQuery.flush();
         searchInput.focus();
+        controller.refreshRecentlyOpened(true);
     }
 
     const onDocumentKeyDown = (event: KeyboardEvent): void => {
@@ -218,6 +235,7 @@ export function createSearchBar(signal: AbortSignal): HTMLElement {
             unsubscribeSettings();
             unsubscribeFavorites();
             unsubscribeBookmarks();
+            unsubscribeRecent();
             syncDashboardQuery.cancel();
             // Any replacement search bar starts empty, so drop the old filter too.
             state.set("searchQuery", "");

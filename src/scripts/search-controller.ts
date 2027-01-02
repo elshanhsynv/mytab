@@ -16,7 +16,8 @@ export interface SearchControllerOptions {
     getEngineId: () => SearchEngineId;
     googleAutocompleteEnabled: () => boolean;
     findSavedLinks: (query: string, directUrl: string | null) => SearchResult[];
-    onSearch: (value: string, openInNewTab: boolean) => void;
+    getRecentlyOpened: () => SearchResult[];
+    onSelect: (result: SearchResult, openInNewTab: boolean) => void;
 }
 
 export class SearchController {
@@ -25,7 +26,8 @@ export class SearchController {
     private readonly getEngineId: () => SearchEngineId;
     private readonly googleAutocompleteEnabled: SearchControllerOptions["googleAutocompleteEnabled"];
     private readonly findSavedLinks: SearchControllerOptions["findSavedLinks"];
-    private readonly onSearch: (value: string, openInNewTab: boolean) => void;
+    private readonly getRecentlyOpened: SearchControllerOptions["getRecentlyOpened"];
+    private readonly onSelect: SearchControllerOptions["onSelect"];
     private readonly debouncedRefresh: DebouncedFunction<() => void>;
     private abortController: AbortController | null = null;
     private savedResults: SearchResult[] = [];
@@ -38,7 +40,8 @@ export class SearchController {
         this.getEngineId = options.getEngineId;
         this.googleAutocompleteEnabled = options.googleAutocompleteEnabled;
         this.findSavedLinks = options.findSavedLinks;
-        this.onSearch = options.onSearch;
+        this.getRecentlyOpened = options.getRecentlyOpened;
+        this.onSelect = options.onSelect;
         this.debouncedRefresh = debounce(() => void this.refresh(), DEBOUNCE_MS);
         this.bindEvents();
     }
@@ -58,6 +61,13 @@ export class SearchController {
         if (!query || document.activeElement !== this.input) return;
         this.savedResults = this.findSavedLinks(query, recognizeUrl(query));
         this.renderResults(query);
+    }
+
+    refreshRecentlyOpened(resetSelection = false): void {
+        if (this.input.value.trim() || document.activeElement !== this.input) return;
+        const results = this.getRecentlyOpened();
+        if (results.length) this.renderer.setResults(results, "ready", resetSelection, "Recently opened");
+        else this.renderer.clear();
     }
 
     destroy(): void {
@@ -85,7 +95,7 @@ export class SearchController {
         const query = this.input.value.trim();
 
         if (!query) {
-            this.renderer.clear();
+            this.refreshRecentlyOpened(resetSelection);
             return;
         }
 
@@ -103,20 +113,17 @@ export class SearchController {
 
         switch (event.key) {
             case "ArrowDown":
-                event.preventDefault();
-                this.renderer.moveSelection(1);
-                break;
             case "ArrowUp":
                 event.preventDefault();
-                this.renderer.moveSelection(-1);
+                if (!this.renderer.isOpen) this.refreshRecentlyOpened(true);
+                this.renderer.moveSelection(event.key === "ArrowDown" ? 1 : -1);
                 break;
             case "Enter": {
                 event.preventDefault();
                 const selected = this.renderer.getSelectedResult();
-                this.onSearch(
-                    selected?.value ?? this.input.value.trim(),
-                    event.ctrlKey || event.metaKey,
-                );
+                const query = this.input.value.trim();
+                const result = selected ?? (query ? this.createResult(query, true) : undefined);
+                if (result) this.onSelect(result, event.ctrlKey || event.metaKey);
                 break;
             }
         }

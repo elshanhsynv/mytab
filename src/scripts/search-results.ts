@@ -1,9 +1,12 @@
+import type { BookmarkItem } from "../types";
+
 export interface SearchResult {
     key: string;
     name: string;
     value: string;
     directLink: boolean;
     detail?: string;
+    bookmark?: BookmarkItem;
 }
 
 export type SuggestionStatus = "loading" | "ready" | "empty" | "unavailable";
@@ -24,6 +27,7 @@ export class SearchResultRenderer {
     private results: SearchResult[] = [];
     private selectedIndex = 0;
     private status: SuggestionStatus = "ready";
+    private groupLabel?: string;
 
     constructor(options: SearchResultRendererOptions) {
         this.container = options.container;
@@ -34,7 +38,7 @@ export class SearchResultRenderer {
         this.container.addEventListener("auxclick", this.preventMiddleMouse);
     }
 
-    setResults(results: SearchResult[], status: SuggestionStatus = "ready", resetSelection = false): void {
+    setResults(results: SearchResult[], status: SuggestionStatus = "ready", resetSelection = false, groupLabel?: string): void {
         const selectedKey = resetSelection ? undefined : this.getSelectedResult()?.key;
         const selectedIndex = results.findIndex((result) => result.key === selectedKey);
         this.results = results.slice(0, MAX_RESULTS);
@@ -43,7 +47,8 @@ export class SearchResultRenderer {
             this.results[MAX_RESULTS - 1] = results[selectedIndex];
         }
         this.status = status;
-        this.selectedIndex = Math.max(0, Math.min(selectedIndex, MAX_RESULTS - 1));
+        this.groupLabel = groupLabel;
+        this.selectedIndex = Math.max(groupLabel ? -1 : 0, Math.min(selectedIndex, MAX_RESULTS - 1));
         this.render();
     }
 
@@ -52,12 +57,17 @@ export class SearchResultRenderer {
             return;
         }
 
-        this.selectedIndex = (this.selectedIndex + delta + this.results.length) % this.results.length;
+        const start = this.selectedIndex === -1 && delta < 0 ? 0 : this.selectedIndex;
+        this.selectedIndex = (start + delta + this.results.length) % this.results.length;
         this.renderSelectionOnly(true);
     }
 
     getSelectedResult(): SearchResult | undefined {
-        return this.results[this.selectedIndex];
+        return this.isOpen ? this.results[this.selectedIndex] : undefined;
+    }
+
+    get isOpen(): boolean {
+        return this.input.getAttribute("aria-expanded") === "true";
     }
 
     private show(): void {
@@ -75,6 +85,7 @@ export class SearchResultRenderer {
         this.results = [];
         this.selectedIndex = 0;
         this.status = "ready";
+        this.groupLabel = undefined;
         this.container.replaceChildren();
         this.hide();
     }
@@ -117,9 +128,23 @@ export class SearchResultRenderer {
         const query = this.input.value.trim();
         const fragment = document.createDocumentFragment();
 
+        const options = document.createDocumentFragment();
         this.results.forEach((result, index) => {
-            fragment.append(this.createResultElement(result, index, query));
+            options.append(this.createResultElement(result, index, query));
         });
+        if (this.groupLabel) {
+            const group = document.createElement("div");
+            group.setAttribute("role", "group");
+            group.setAttribute("aria-label", this.groupLabel);
+            const label = document.createElement("div");
+            label.setAttribute("aria-hidden", "true");
+            label.className = "px-3 pb-1 pt-2 text-xs font-medium text-white/65";
+            label.textContent = this.groupLabel;
+            group.append(label, options);
+            fragment.append(group);
+        } else {
+            fragment.append(options);
+        }
 
         const status = this.createStatusElement();
         if (status) {
