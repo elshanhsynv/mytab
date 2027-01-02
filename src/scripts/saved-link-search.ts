@@ -1,4 +1,4 @@
-import type { BookmarkItem } from "../types";
+import type { BookmarkItem, FavoriteGroup } from "../types";
 import type { SearchResult } from "./search-results";
 
 const MAX_SAVED_RESULTS = 5;
@@ -8,17 +8,20 @@ export function findSavedLinks(
     favorites: readonly BookmarkItem[],
     bookmarks: readonly BookmarkItem[],
     directUrl: string | null,
+    groups: readonly FavoriteGroup[] = [],
 ): SearchResult[] {
     const normalized = normalize(query);
     if (!normalized) return [];
 
     const terms = normalized.split(" ");
-    const matches: { rank: number; url: string; host: string; item: BookmarkItem }[] = [];
+    const groupNames = new Map(groups.map(({ id, name }) => [id, name]));
+    const matches: { rank: number; url: string; host: string; item: BookmarkItem; location?: string }[] = [];
 
     for (const items of [favorites, bookmarks]) {
         for (const item of items) {
             const title = normalize(item.title);
-            const haystack = `${title} ${normalize(item.url)} ${normalize(item.folderPath ?? "")}`;
+            const location = item.favoriteGroupId ? groupNames.get(item.favoriteGroupId) : item.folderPath;
+            const haystack = `${title} ${normalize(item.url)} ${normalize(location ?? "")}`;
             if (!terms.every((term) => haystack.includes(term))) continue;
 
             const url = webUrl(item.url);
@@ -35,21 +38,21 @@ export function findSavedLinks(
             // Keep a small ranked result set even when thousands of bookmarks match.
             const index = matches.findIndex((match) => match.rank > rank);
             if (index >= 0) {
-                matches.splice(index, 0, { rank, url: url.href, host, item });
+                matches.splice(index, 0, { rank, url: url.href, host, item, location });
             } else if (matches.length < MAX_SAVED_RESULTS) {
-                matches.push({ rank, url: url.href, host, item });
+                matches.push({ rank, url: url.href, host, item, location });
             }
             if (matches.length > MAX_SAVED_RESULTS) matches.pop();
         }
     }
 
-    return matches.map(({ url, host, item }) => ({
+    return matches.map(({ url, host, item, location }) => ({
         key: `saved:${url}`,
         name: item.title.trim() || host,
         value: url,
         directLink: true,
         bookmark: item,
-        detail: [item.source === "favorite" ? "Favorite" : "Bookmark", item.folderPath, host]
+        detail: [item.source === "favorite" ? "Favorite" : "Bookmark", location, host]
             .filter(Boolean)
             .join(" · "),
     }));

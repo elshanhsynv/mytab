@@ -4,7 +4,8 @@ import { APP_CONFIG } from "../config";
 class StateManager {
   private state: AppState = {
     bookmarks: [],
-    favorites: [],
+    favoriteLibrary: { items: [], groups: [] },
+    activeFavoriteGroupId: "",
     folders: [],
     pinnedIds: [],
     searchQuery: "",

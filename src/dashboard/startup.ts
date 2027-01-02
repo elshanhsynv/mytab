@@ -2,6 +2,7 @@ import { APP_CONFIG } from '../config';
 import { state } from '../core/state';
 import { storage } from '../core/storage';
 import { bookmarkService } from '../services/bookmarks';
+import { initFavorites } from '../services/favorites';
 import { initRecentlyOpened } from '../services/recently-opened';
 import type { DashboardSettings } from '../types';
 import {
@@ -10,7 +11,6 @@ import {
   getSettingsForStorage,
   isRecord,
   isString,
-  sanitizeFavorites,
   sanitizeSettings,
 } from '../utils/dashboard-data';
 import { syncBrowserBookmarks } from './bookmark-sync';
@@ -21,9 +21,8 @@ import { applyAppearance, finishLoadingBookmarks, needsBookmarks, renderDashboar
 import type { StartupData, Unsubscribe } from './types';
 
 export async function initDashboard(appRoot: HTMLElement): Promise<void> {
-  const [startupData] = await Promise.all([loadStartupData(), initRecentlyOpened()]);
+  const [startupData] = await Promise.all([loadStartupData(), initFavorites(), initRecentlyOpened()]);
   state.init({
-    favorites: startupData.favorites,
     pinnedIds: startupData.pinnedIds,
     activeFolderId: '',
     settings: startupData.settings,
@@ -75,16 +74,14 @@ function setupBookmarkLoading(appRoot: HTMLElement) {
   waiting.push(
     () => document.removeEventListener('visibilitychange', start),
     state.subscribe('settings', start),
-    state.subscribe('favorites', start),
     state.subscribe('searchQuery', start),
   );
   return { initialBookmarks: start(), loadBookmarks };
 }
 
 async function loadStartupData(): Promise<StartupData> {
-  const [savedSettings, savedFavorites, savedPinnedIds] = await Promise.all([
+  const [savedSettings, savedPinnedIds] = await Promise.all([
     storage.get<unknown>(APP_CONFIG.STORAGE_KEYS.SETTINGS, APP_CONFIG.DEFAULTS.settings),
-    storage.get<unknown>(APP_CONFIG.STORAGE_KEYS.FAVORITES, []),
     storage.get<unknown>(APP_CONFIG.STORAGE_KEYS.PINNED, []),
   ]);
 
@@ -93,7 +90,6 @@ async function loadStartupData(): Promise<StartupData> {
 
   return {
     settings,
-    favorites: sanitizeFavorites(asArray(savedFavorites)),
     pinnedIds: asArray(savedPinnedIds).filter(isString),
     legacyWallpaperUrl,
   };
@@ -111,10 +107,8 @@ function subscribeState(appRoot: HTMLElement): Unsubscribe {
       void persistSafely('pinned IDs', () => storage.set(APP_CONFIG.STORAGE_KEYS.PINNED, ids));
       scheduleSectionsRender();
     }),
-    state.subscribe('favorites', (favorites) => {
-      void persistSafely('favorites', () => storage.set(APP_CONFIG.STORAGE_KEYS.FAVORITES, favorites));
-      scheduleSectionsRender();
-    }),
+    state.subscribe('favoriteLibrary', scheduleSectionsRender),
+    state.subscribe('activeFavoriteGroupId', scheduleSectionsRender),
     state.subscribe('settings', (settings, previousSettings) => {
       // Previews from the open settings modal are shown but not saved.
       if (!settingsPreview.active) void persistSettings(settings);

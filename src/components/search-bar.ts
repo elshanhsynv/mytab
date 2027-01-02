@@ -101,9 +101,10 @@ export function createSearchBar(signal: AbortSignal): HTMLElement {
         renderer,
         getEngineId: () => currentEngineId,
         googleAutocompleteEnabled: () => state.get("settings").googleAutocomplete,
-        findSavedLinks: (query, directUrl) => findSavedLinks(
-            query, state.get("favorites"), state.get("bookmarks"), directUrl,
-        ),
+        findSavedLinks: (query, directUrl) => {
+            const { items, groups } = state.get("favoriteLibrary");
+            return findSavedLinks(query, items, state.get("bookmarks"), directUrl, groups);
+        },
         getRecentlyOpened: () => state.get("recentlyOpened").items.map((bookmark) => ({
             key: `recent:${bookmark.url}`,
             name: bookmark.title,
@@ -171,7 +172,7 @@ export function createSearchBar(signal: AbortSignal): HTMLElement {
             controller.refreshSettings();
         }
     });
-    const unsubscribeFavorites = state.subscribe("favorites", () => controller.refreshSavedLinks());
+    const unsubscribeFavorites = state.subscribe("favoriteLibrary", () => controller.refreshSavedLinks());
     const unsubscribeBookmarks = state.subscribe("bookmarks", () => controller.refreshSavedLinks());
     const unsubscribeRecent = state.subscribe("recentlyOpened", () => controller.refreshRecentlyOpened());
 

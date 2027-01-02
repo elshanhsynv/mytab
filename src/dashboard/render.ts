@@ -7,6 +7,7 @@ import {
 import { createClock } from "../components/clock";
 import { gridClass, renderFoldersView } from "../components/folder-view";
 import { createChooseBookmarksButton, createFavoritesWelcome } from "../components/favorites-welcome";
+import { createFavoriteGroupSwitcher } from "../components/favorite-group-switcher";
 import { createGreeting } from "../components/greeting";
 import { createPagination } from "../components/pagination";
 import { createSearchBar } from "../components/search-bar";
@@ -18,6 +19,7 @@ import { state } from "../core/state";
 import { bookmarkService } from "../services/bookmarks";
 import { getWallpaperBackground } from "../services/wallpapers";
 import type { AppState, DashboardSettings } from "../types";
+import { getFavoriteGroup } from "../utils/favorite-groups";
 import { getPageWindow, type PageWindow } from "../utils/pagination";
 import {
     getFolderContents,
@@ -38,6 +40,7 @@ const dashboardPages: Record<PaginatedView, number> = {
 
 let paginationQuery = "";
 const folderPages = new Map<string, number>();
+let lastFavoriteGroupId = "";
 let sectionsController: AbortController | undefined;
 let shellController: AbortController | undefined;
 let pendingSectionsFrame = 0;
@@ -117,6 +120,10 @@ export function renderSections(appRoot: HTMLElement): void {
     const controller = new AbortController();
     sectionsController = controller;
     resetPaginationForQuery(current.searchQuery);
+    if (current.activeFavoriteGroupId !== lastFavoriteGroupId) {
+        lastFavoriteGroupId = current.activeFavoriteGroupId;
+        dashboardPages.favorites = 0;
+    }
     const visibleData = getVisibleDashboardData(current);
     const screen = `${visibleData.settings.dashboardView}:${current.activeFolderId}`;
     // Search results should be visible immediately, including when the user
@@ -169,10 +176,15 @@ export function renderSections(appRoot: HTMLElement): void {
     }
 
     content.classList.toggle("dashboard-content--settled", !animate);
-    const restoreViewFocus = content.contains(document.activeElement) && document.activeElement?.closest("[data-view]");
+    const focused = document.activeElement;
+    const restoreViewFocus = content.contains(focused) && focused?.closest("[data-view]");
+    const restoreGroupFocus = content.contains(focused) && focused?.matches("[data-favorite-group-switch]");
     content.replaceChildren(fragment);
     if (restoreViewFocus) {
         content.querySelector<HTMLButtonElement>('[data-view][aria-pressed="true"]')?.focus({ preventScroll: true });
+    } else if (restoreGroupFocus) {
+        (content.querySelector<HTMLElement>("[data-favorite-group-switch]")
+            ?? content.querySelector<HTMLElement>('[data-action="new-favorite-group"]'))?.focus({ preventScroll: true });
     }
 }
 
@@ -230,7 +242,7 @@ function getVisibleDashboardData(
     const settings = current.settings;
     const view = settings.dashboardView;
     const favorites = view === "favorites"
-        ? bookmarkService.search(current.favorites, current.searchQuery)
+        ? bookmarkService.search(current.favoriteLibrary.items, current.searchQuery)
         : [];
     const bookmarks = view === "bookmarks"
         ? bookmarkService.search(getSortedBookmarks(current), current.searchQuery)
@@ -253,11 +265,17 @@ function renderFavoritesView(
     current: Readonly<AppState>,
     signal: AbortSignal,
 ): HTMLElement {
-    const sites = sortLauncherItems(data.favorites, current.pinnedIds);
+    const { groups } = current.favoriteLibrary;
+    const group = getFavoriteGroup(groups, current.activeFavoriteGroupId);
+    const favorites = group ? data.favorites.filter((favorite) => favorite.favoriteGroupId === group.id) : data.favorites;
+    const sites = sortLauncherItems(favorites, current.pinnedIds);
     const isSearching = current.searchQuery.trim().length > 0;
+    const switcher = createFavoriteGroupSwitcher(groups, group?.id ?? "");
 
     if (sites.length === 0 && !isSearching) {
-        return createSection("", createFavoritesWelcome());
+        const section = createSection("", createFavoritesWelcome(group?.name));
+        section.prepend(switcher);
+        return section;
     }
     const page = getDashboardPageWindow(
         "favorites",
@@ -293,6 +311,7 @@ function renderFavoritesView(
         },
         signal,
     );
+    section.prepend(switcher);
     if (!isSearching) {
         const actions = document.createElement("div");
         actions.className = "mt-4 flex justify-center";

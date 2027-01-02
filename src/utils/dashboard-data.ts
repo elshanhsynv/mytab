@@ -1,5 +1,6 @@
 import { APP_CONFIG } from '../config';
-import type { BookmarkItem, DashboardSettings } from '../types';
+import type { BookmarkItem, DashboardSettings, FavoriteGroup, FavoriteLibrary } from '../types';
+import { isFavoriteGroupName } from './favorite-groups';
 
 export function getLegacyWallpaperUrl(value: unknown): string {
   return isRecord(value) && typeof value.wallpaperUrl === 'string' ? value.wallpaperUrl : '';
@@ -73,10 +74,30 @@ export function getSettingsForStorage(settings: DashboardSettings): Omit<Dashboa
   };
 }
 
-export function sanitizeFavorites(value: unknown[]): BookmarkItem[] {
-  return value
-    .map((item, index) => sanitizeFavorite(item, index))
-    .filter((favorite): favorite is BookmarkItem => favorite !== undefined);
+export function sanitizeFavoriteLibrary(items: unknown[], groupData: unknown[]): FavoriteLibrary {
+  const groups: FavoriteGroup[] = [];
+  const groupIds = new Set<string>();
+  const names = new Set<string>();
+  for (const group of groupData) {
+    if (!isRecord(group) || !isString(group.id) || !group.id.trim() || !isString(group.name)) continue;
+    const name = group.name.trim();
+    const key = name.toLowerCase();
+    if (!isFavoriteGroupName(name) || groupIds.has(group.id) || names.has(key)) continue;
+    groups.push({ id: group.id, name });
+    groupIds.add(group.id);
+    names.add(key);
+  }
+
+  const favorites: BookmarkItem[] = [];
+  const favoriteIds = new Set<string>();
+  for (const [index, item] of items.entries()) {
+    const favorite = sanitizeFavorite(item, index, groupIds);
+    if (!favorite) continue;
+    if (favoriteIds.has(favorite.id)) favorite.id = createFavoriteId();
+    favoriteIds.add(favorite.id);
+    favorites.push(favorite);
+  }
+  return { items: favorites, groups };
 }
 
 export function sanitizeStoredItems(value: unknown[]): BookmarkItem[] {
@@ -118,7 +139,7 @@ export function isString(value: unknown): value is string {
   return typeof value === 'string';
 }
 
-function sanitizeFavorite(value: unknown, fallbackOrder: number): BookmarkItem | undefined {
+function sanitizeFavorite(value: unknown, fallbackOrder: number, groupIds: ReadonlySet<string>): BookmarkItem | undefined {
   if (!isRecord(value) || typeof value.title !== 'string' || typeof value.url !== 'string') {
     return undefined;
   }
@@ -132,6 +153,7 @@ function sanitizeFavorite(value: unknown, fallbackOrder: number): BookmarkItem |
     title,
     url,
     source: 'favorite',
+    favoriteGroupId: isString(value.favoriteGroupId) && groupIds.has(value.favoriteGroupId) ? value.favoriteGroupId : undefined,
     dateAdded: typeof value.dateAdded === 'number' ? value.dateAdded : Date.now(),
     order: typeof value.order === 'number' ? value.order : fallbackOrder,
     favicon: typeof value.favicon === 'string' ? value.favicon : undefined,

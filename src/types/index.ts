@@ -9,6 +9,7 @@ export interface BookmarkItem {
   pinned?: boolean;
   folderId?: string;
   folderPath?: string;
+  favoriteGroupId?: string;
   dateAdded?: number;
   order?: number;
 }
@@ -45,9 +46,20 @@ export interface RecentlyOpened {
   items: BookmarkItem[];
 }
 
+export interface FavoriteGroup {
+  id: string;
+  name: string;
+}
+
+export interface FavoriteLibrary {
+  items: BookmarkItem[];
+  groups: FavoriteGroup[];
+}
+
 export interface AppState {
   bookmarks: BookmarkItem[];
-  favorites: BookmarkItem[];
+  favoriteLibrary: FavoriteLibrary;
+  activeFavoriteGroupId: string;
   folders: Folder[];
   pinnedIds: string[];
   searchQuery: string;

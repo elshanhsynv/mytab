@@ -4,16 +4,18 @@ import {
   type FavoriteFormValues,
 } from "../components/favorite-modal";
 import { bookmarkService } from "../services/bookmarks";
+import { requireFavoriteGroup, updateFavorites } from "../services/favorites";
 import { getRecentPosition, recordRecentlyOpened, removeRecentlyOpened, restoreRecentlyOpened, type RecentPosition } from "../services/recently-opened";
-import type { AppState, BookmarkItem, Folder } from "../types";
+import type { BookmarkItem, Folder } from "../types";
 import { getFolderIndex } from "../utils/bookmark-folders";
+import { getFavoriteGroup } from "../utils/favorite-groups";
 import {
   createFavoriteId,
   getExportableSettings,
   isRecord,
   isString,
   normalizeFavoriteUrl,
-  sanitizeFavorites,
+  sanitizeFavoriteLibrary,
   sanitizeSettings,
 } from "../utils/dashboard-data";
 import { showToast } from "./toast";
@@ -36,7 +38,7 @@ export async function handleContextAction(
         togglePinned(bookmark.id);
         return;
       case "add-to-favorites":
-        addBookmarkToFavorites(bookmark);
+        await addBookmarkToFavorites(bookmark);
         return;
       case "copy":
         await copyText(bookmark.url);
@@ -56,12 +58,12 @@ export async function handleContextAction(
 
 export function findDashboardItem(id: string): BookmarkItem | undefined {
   const matches = (item: BookmarkItem) => item.id === id;
-  const bookmark = state.get("favorites").find(matches) ?? state.get("bookmarks").find(matches);
+  const bookmark = state.get("favoriteLibrary").items.find(matches) ?? state.get("bookmarks").find(matches);
   if (!bookmark) return undefined;
   return { ...bookmark, pinned: state.get("pinnedIds").includes(bookmark.id) };
 }
 
-export function addFavorite(values: FavoriteFormValues): void {
+export async function addFavorite(values: FavoriteFormValues): Promise<void> {
   const title = values.title.trim();
   const url = normalizeFavoriteUrl(values.url);
   if (!title || !url) {
@@ -69,12 +71,15 @@ export function addFavorite(values: FavoriteFormValues): void {
     return;
   }
 
-  const favorites = state.get("favorites");
-  state.set("favorites", [...favorites, createFavorite(title, url, favorites.length)]);
+  const { favoriteGroupId } = values;
+  await updateFavorites((library) => {
+    requireFavoriteGroup(library, favoriteGroupId);
+    return { ...library, items: [...library.items, createFavorite(title, url, library.items.length, favoriteGroupId)] };
+  });
   showToast("Favorite added");
 }
 
-function createFavorite(title: string, url: string, order: number): BookmarkItem {
+function createFavorite(title: string, url: string, order: number, favoriteGroupId?: string): BookmarkItem {
   return {
     id: createFavoriteId(),
     title,
@@ -82,35 +87,39 @@ function createFavorite(title: string, url: string, order: number): BookmarkItem
     source: "favorite",
     dateAdded: Date.now(),
     order,
+    favoriteGroupId,
   };
 }
 
 /** Copies a browser bookmark into favorites; the bookmark itself stays. */
-function addBookmarkToFavorites(bookmark: BookmarkItem): void {
+async function addBookmarkToFavorites(bookmark: BookmarkItem): Promise<void> {
   if (!normalizeFavoriteUrl(bookmark.url)) {
     showToast("Only web addresses can be favorites");
     return;
   }
 
-  showToast(addBookmarksToFavorites([bookmark]) ? "Favorite added" : "Already in favorites");
+  showToast(await addBookmarksToFavorites([bookmark]) ? "Favorite added" : "Already in favorites");
 }
 
-export function addBookmarksToFavorites(bookmarks: readonly BookmarkItem[]): number {
-  const favorites = state.get("favorites");
-  const urls = new Set(favorites.map((favorite) => normalizeFavoriteUrl(favorite.url)));
-  const additions: BookmarkItem[] = [];
-  for (const bookmark of bookmarks) {
-    const url = normalizeFavoriteUrl(bookmark.url);
-    if (!url || urls.has(url)) continue;
-    urls.add(url);
-    additions.push(createFavorite(bookmark.title.trim() || url, url, favorites.length + additions.length));
-  }
-
-  if (additions.length > 0) state.set("favorites", [...favorites, ...additions]);
-  return additions.length;
+export async function addBookmarksToFavorites(bookmarks: readonly BookmarkItem[], groupId?: string): Promise<number> {
+  let count = 0;
+  await updateFavorites((library) => {
+    requireFavoriteGroup(library, groupId);
+    const urls = new Set(library.items.map((favorite) => favorite.url));
+    const additions: BookmarkItem[] = [];
+    for (const bookmark of bookmarks) {
+      const url = normalizeFavoriteUrl(bookmark.url);
+      if (!url || urls.has(url)) continue;
+      urls.add(url);
+      additions.push(createFavorite(bookmark.title.trim() || url, url, library.items.length + additions.length, groupId));
+    }
+    count = additions.length;
+    return count ? { ...library, items: [...library.items, ...additions] } : library;
+  });
+  return count;
 }
 
-export function updateFavorite(id: string, values: FavoriteFormValues): void {
+export async function updateFavorite(id: string, values: FavoriteFormValues): Promise<void> {
   const title = values.title.trim();
   const url = normalizeFavoriteUrl(values.url);
   if (!title || !url) {
@@ -118,23 +127,21 @@ export function updateFavorite(id: string, values: FavoriteFormValues): void {
     return;
   }
 
-  const next = state.get("favorites").map((favorite) => {
-    if (favorite.id !== id) return favorite;
-
-    return {
-      ...favorite,
-      title,
-      url,
-    };
+  const { favoriteGroupId } = values;
+  await updateFavorites((library) => {
+    requireFavoriteGroup(library, favoriteGroupId);
+    if (!library.items.some((favorite) => favorite.id === id)) throw new Error("This favorite no longer exists.");
+    const items = library.items.map((favorite) => favorite.id === id
+      ? { ...favorite, title, url, favoriteGroupId }
+      : favorite);
+    return { ...library, items };
   });
-
-  state.set("favorites", next);
   showToast("Favorite updated");
 }
 
 export function reorderBookmarks(sourceId: string, targetId: string): void {
   if (isFavoriteId(sourceId) && isFavoriteId(targetId)) {
-    reorderFavorites(sourceId, targetId);
+    void reorderFavorites(sourceId, targetId);
     return;
   }
 
@@ -142,12 +149,11 @@ export function reorderBookmarks(sourceId: string, targetId: string): void {
 }
 
 export function exportSettings(): void {
-  const payload: Pick<
-    AppState,
-    "settings" | "favorites" | "pinnedIds"
-  > = {
+  const library = state.get("favoriteLibrary");
+  const payload = {
     settings: getExportableSettings(state.get("settings")),
-    favorites: state.get("favorites"),
+    favorites: library.items,
+    favoriteGroups: library.groups,
     pinnedIds: state.get("pinnedIds"),
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -172,11 +178,16 @@ export async function importSettings(file: File): Promise<void> {
   }
 
   if (!isRecord(data)) return;
+  const { favorites, favoriteGroups } = data;
+  if (Array.isArray(favorites) || Array.isArray(favoriteGroups)) {
+    await updateFavorites((library) => sanitizeFavoriteLibrary(
+      Array.isArray(favorites) ? favorites : library.items,
+      Array.isArray(favoriteGroups) ? favoriteGroups : library.groups,
+    ));
+  }
 
   if (isRecord(data.settings))
     state.set("settings", sanitizeSettings(data.settings));
-  if (Array.isArray(data.favorites))
-    state.set("favorites", sanitizeFavorites(data.favorites));
   if (Array.isArray(data.pinnedIds))
     state.set("pinnedIds", data.pinnedIds.filter(isString));
   showToast("Settings imported");
@@ -196,6 +207,7 @@ async function editDashboardItem(bookmark: BookmarkItem): Promise<void> {
   if (bookmark.source === "favorite") {
     showFavoriteModal({
       favorite: bookmark,
+      favoriteGroups: state.get("favoriteLibrary").groups,
       onSave: (favorite) => updateFavorite(bookmark.id, favorite),
     });
     return;
@@ -317,21 +329,21 @@ async function deleteDashboardItem(bookmark: BookmarkItem): Promise<void> {
   const recentPosition = getRecentPosition(bookmark.id);
 
   if (bookmark.source === "favorite") {
-    const index = state
-      .get("favorites")
-      .findIndex((favorite) => favorite.id === bookmark.id);
-    const favorite = state.get("favorites")[index];
-    if (!favorite) return;
+    let removed: { item: BookmarkItem; index: number } | undefined;
+    await updateFavorites((library) => {
+      const index = library.items.findIndex((favorite) => favorite.id === bookmark.id);
+      if (index < 0) return library;
+      removed = { item: library.items[index], index };
+      return { ...library, items: library.items.filter((favorite) => favorite.id !== bookmark.id) };
+    });
+    if (!removed) return;
 
-    removeFavorite(bookmark.id);
+    const { item, index } = removed;
+    removeItemMetadata(bookmark.id);
     showToast("Favorite removed", {
       action: {
         label: "Undo",
-        onClick: () => {
-          state.set("favorites", insertAt(state.get("favorites"), index, favorite));
-          restoreExtras(favorite, wasPinned, recentPosition);
-          showToast("Favorite restored");
-        },
+        onClick: () => void restoreFavorite(item, index, wasPinned, recentPosition),
       },
     });
     return;
@@ -348,6 +360,26 @@ async function deleteDashboardItem(bookmark: BookmarkItem): Promise<void> {
       onClick: () => void restoreBookmark(original, wasPinned, recentPosition),
     },
   });
+}
+
+async function restoreFavorite(
+  item: BookmarkItem,
+  index: number,
+  wasPinned: boolean,
+  recentPosition: RecentPosition | undefined,
+): Promise<void> {
+  try {
+    await updateFavorites((library) => {
+      if (library.items.some((favorite) => favorite.id === item.id)) return library;
+      const favoriteGroupId = getFavoriteGroup(library.groups, item.favoriteGroupId)?.id;
+      return { ...library, items: insertAt(library.items, index, { ...item, favoriteGroupId }) };
+    });
+    restoreExtras(item, wasPinned, recentPosition);
+    showToast("Favorite restored");
+  } catch (error) {
+    console.error("Failed to restore favorite.", error);
+    showToast("Couldn't restore favorite");
+  }
 }
 
 /**
@@ -453,11 +485,7 @@ function replaceBookmark(updated: BookmarkItem): void {
   );
 }
 
-function removeFavorite(id: string): void {
-  state.set(
-    "favorites",
-    state.get("favorites").filter((favorite) => favorite.id !== id),
-  );
+function removeItemMetadata(id: string): void {
   state.set(
     "pinnedIds",
     state.get("pinnedIds").filter((pinnedId) => pinnedId !== id),
@@ -468,27 +496,25 @@ function removeFavorite(id: string): void {
 function removeBookmark(id: string): void {
   const bookmark = state.get("bookmarks").find((item) => item.id === id);
   if (bookmark) detachBookmark(bookmark);
-  state.set(
-    "pinnedIds",
-    state.get("pinnedIds").filter((pinnedId) => pinnedId !== id),
-  );
-  removeRecentlyOpened([id]);
+  removeItemMetadata(id);
 }
 
-function reorderFavorites(sourceId: string, targetId: string): void {
-  const favorites = [...state.get("favorites")];
-  const from = favorites.findIndex((favorite) => favorite.id === sourceId);
-  const to = favorites.findIndex((favorite) => favorite.id === targetId);
-  if (from < 0 || to < 0) return;
+async function reorderFavorites(sourceId: string, targetId: string): Promise<void> {
+  try {
+    await updateFavorites((library) => {
+      const from = library.items.findIndex((favorite) => favorite.id === sourceId);
+      const to = library.items.findIndex((favorite) => favorite.id === targetId);
+      if (from < 0 || to < 0 || from === to) return library;
 
-  const [moved] = favorites.splice(from, 1);
-  if (!moved) return;
-
-  favorites.splice(to, 0, moved);
-  state.set(
-    "favorites",
-    favorites.map((favorite, order) => ({ ...favorite, order })),
-  );
+      const items = [...library.items];
+      const [moved] = items.splice(from, 1);
+      items.splice(to, 0, moved);
+      return { ...library, items: items.map((favorite, order) => ({ ...favorite, order })) };
+    });
+  } catch (error) {
+    console.error("Failed to save favorite order.", error);
+    showToast("Couldn't save favorite order");
+  }
 }
 
 /**
@@ -555,7 +581,7 @@ function indexAfterMove(index: number, from: number, to: number): number {
 }
 
 function isFavoriteId(id: string): boolean {
-  return state.get("favorites").some((favorite) => favorite.id === id);
+  return state.get("favoriteLibrary").items.some((favorite) => favorite.id === id);
 }
 
 async function copyText(value: string): Promise<void> {

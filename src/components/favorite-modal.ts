@@ -1,5 +1,6 @@
 // src/components/favorite-modal.ts
-import type { BookmarkItem } from "../types";
+import type { BookmarkItem, FavoriteGroup } from "../types";
+import { NO_GROUP_LABEL } from "../utils/favorite-groups";
 import { icons } from "./icons";
 
 type MaybePromise<T> = T | Promise<T>;
@@ -10,6 +11,7 @@ export type FavoriteFormValues = {
   url: string;
   /** Set when the form offers a folder choice. */
   folderId?: string;
+  favoriteGroupId?: string;
 };
 
 /** What the form edits; used in its wording. */
@@ -23,6 +25,8 @@ export type FavoriteModalOptions = {
   kind?: FavoriteModalKind;
   /** Shows a folder picker, preset to the edited item's folder. */
   folders?: readonly FolderChoice[];
+  favoriteGroups?: readonly FavoriteGroup[];
+  favoriteGroupId?: string;
   onSave: (favorite: FavoriteFormValues) => MaybePromise<void>;
 };
 
@@ -84,7 +88,7 @@ export function showFavoriteModal(options: FavoriteModalOptions): void {
   const kind = options.kind ?? "favorite";
   form.append(
     createHeader(isEditing, kind),
-    createBody(kind, options.favorite, options.folders),
+    createBody(kind, options),
     createFooter(isEditing ? `Save ${kind}` : `Add ${kind}`),
   );
 
@@ -280,8 +284,7 @@ function createHeader(isEditing: boolean, kind: FavoriteModalKind): HTMLElement 
 
 function createBody(
   kind: FavoriteModalKind,
-  favorite?: BookmarkItem,
-  folders?: readonly FolderChoice[],
+  { favorite, folders, favoriteGroups, favoriteGroupId }: FavoriteModalOptions,
 ): HTMLElement {
   const body = document.createElement("div");
   body.className = styles.body;
@@ -300,7 +303,11 @@ function createBody(
     );
   }
   if (folders?.length) {
-    fields.push(createFolderField(folders, favorite?.folderId));
+    fields.push(createLocationField("Folder", "folderId", folders, favorite?.folderId));
+  }
+  if (kind === "favorite" && favoriteGroups?.length) {
+    const choices = [{ id: "", title: NO_GROUP_LABEL }, ...favoriteGroups.map(({ id, name }) => ({ id, title: name }))];
+    fields.push(createLocationField("Group", "favoriteGroupId", choices, favorite?.favoriteGroupId ?? favoriteGroupId));
   }
 
   const error = document.createElement("p");
@@ -361,8 +368,10 @@ function createField(
   return label;
 }
 
-function createFolderField(
-  folders: readonly FolderChoice[],
+function createLocationField(
+  labelText: string,
+  field: "folderId" | "favoriteGroupId",
+  choices: readonly FolderChoice[],
   selectedId?: string,
 ): HTMLElement {
   const label = document.createElement("label");
@@ -370,13 +379,13 @@ function createFolderField(
 
   const text = document.createElement("span");
   text.className = styles.label;
-  text.textContent = "Folder";
+  text.textContent = labelText;
 
   const select = document.createElement("select");
   select.className = styles.input;
-  select.name = "folderId";
-  for (const folder of folders) {
-    select.append(new Option(folder.title, folder.id, false, folder.id === selectedId));
+  select.name = field;
+  for (const choice of choices) {
+    select.append(new Option(choice.title, choice.id, false, choice.id === selectedId));
   }
   const showSelectedPath = () => { select.title = select.selectedOptions[0]?.text ?? ""; };
   showSelectedPath();
@@ -389,10 +398,12 @@ function createFolderField(
 function readFavoriteForm(form: HTMLFormElement): FavoriteFormValues {
   const data = new FormData(form);
   const folderId = getFormString(data, "folderId");
+  const favoriteGroupId = getFormString(data, "favoriteGroupId");
   return {
     title: getFormString(data, "title"),
     url: getFormString(data, "url"),
     ...(folderId ? { folderId } : {}),
+    ...(favoriteGroupId ? { favoriteGroupId } : {}),
   };
 }
 
@@ -408,7 +419,7 @@ function validateFavorite(
 ): ValidationResult {
   const title = values.title.trim();
   const rawUrl = values.url.trim();
-  const { folderId } = values;
+  const { folderId, favoriteGroupId } = values;
 
   if (!title) {
     return {
@@ -427,7 +438,7 @@ function validateFavorite(
   // Browser bookmarks can hold chrome://, file:// or javascript: URLs. Keep
   // an unchanged URL as it is, so renaming such a bookmark still works.
   if (originalUrl !== undefined && rawUrl === originalUrl) {
-    return { ok: true, values: { title, url: rawUrl, folderId } };
+    return { ok: true, values: { title, url: rawUrl, folderId, favoriteGroupId } };
   }
 
   const hasScheme = /^[a-z][a-z\d+.-]*:/i.test(rawUrl);
@@ -444,5 +455,5 @@ function validateFavorite(
     return { ok: false, field: "url", message: "Use an http or https URL." };
   }
 
-  return { ok: true, values: { title, url: url.toString(), folderId } };
+  return { ok: true, values: { title, url: url.toString(), folderId, favoriteGroupId } };
 }

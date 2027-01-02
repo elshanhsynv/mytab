@@ -7,7 +7,6 @@ export type Unsubscribe = () => void;
 
 export type StartupData = {
   settings: DashboardSettings;
-  favorites: BookmarkItem[];
   pinnedIds: string[];
   legacyWallpaperUrl: string;
 };

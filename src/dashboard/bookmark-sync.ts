@@ -75,7 +75,7 @@ function applyBrowserBookmarks(
   // Favorites can keep a pin alive, but never a deleted browser visit.
   const removedRecent = recent.filter((item) => item.source === 'bookmark' && missing.has(item.id));
   if (missing.size && pins.length) {
-    for (const favorite of state.get('favorites')) missing.delete(favorite.id);
+    for (const favorite of state.get('favoriteLibrary').items) missing.delete(favorite.id);
     const keptPins = pins.filter((id) => !missing.has(id));
     if (keptPins.length !== pins.length) state.set('pinnedIds', keptPins);
   }
