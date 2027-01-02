@@ -2,6 +2,7 @@ import { APP_CONFIG } from '../config';
 import { state } from '../core/state';
 import { storage } from '../core/storage';
 import { bookmarkService } from '../services/bookmarks';
+import { initRecentlyOpened } from '../services/recently-opened';
 import type { DashboardSettings } from '../types';
 import {
   asArray,
@@ -11,7 +12,6 @@ import {
   isString,
   sanitizeFavorites,
   sanitizeSettings,
-  sanitizeStoredItems,
 } from '../utils/dashboard-data';
 import { syncBrowserBookmarks } from './bookmark-sync';
 import { bindDashboardEvents } from './events';
@@ -21,12 +21,11 @@ import { applyAppearance, finishLoadingBookmarks, needsBookmarks, renderDashboar
 import type { StartupData, Unsubscribe } from './types';
 
 export async function initDashboard(appRoot: HTMLElement): Promise<void> {
-  const startupData = await loadStartupData();
+  const [startupData] = await Promise.all([loadStartupData(), initRecentlyOpened()]);
   state.init({
     favorites: startupData.favorites,
     pinnedIds: startupData.pinnedIds,
     activeFolderId: '',
-    recentlyVisited: startupData.recentlyVisited,
     settings: startupData.settings,
   });
 
@@ -83,11 +82,10 @@ function setupBookmarkLoading(appRoot: HTMLElement) {
 }
 
 async function loadStartupData(): Promise<StartupData> {
-  const [savedSettings, savedFavorites, savedPinnedIds, savedRecentlyVisited] = await Promise.all([
+  const [savedSettings, savedFavorites, savedPinnedIds] = await Promise.all([
     storage.get<unknown>(APP_CONFIG.STORAGE_KEYS.SETTINGS, APP_CONFIG.DEFAULTS.settings),
     storage.get<unknown>(APP_CONFIG.STORAGE_KEYS.FAVORITES, []),
     storage.get<unknown>(APP_CONFIG.STORAGE_KEYS.PINNED, []),
-    storage.get<unknown>(APP_CONFIG.STORAGE_KEYS.RECENT, []),
   ]);
 
   const legacyWallpaperUrl = getLegacyWallpaperUrl(savedSettings);
@@ -97,7 +95,6 @@ async function loadStartupData(): Promise<StartupData> {
     settings,
     favorites: sanitizeFavorites(asArray(savedFavorites)),
     pinnedIds: asArray(savedPinnedIds).filter(isString),
-    recentlyVisited: sanitizeStoredItems(asArray(savedRecentlyVisited)),
     legacyWallpaperUrl,
   };
 }
@@ -130,9 +127,6 @@ function subscribeState(appRoot: HTMLElement): Unsubscribe {
       } else if (settingsAffectSections(settings, previousSettings)) {
         scheduleSectionsRender();
       }
-    }),
-    state.subscribe('recentlyVisited', (items) => {
-      void persistSafely('recently visited items', () => storage.set(APP_CONFIG.STORAGE_KEYS.RECENT, items.slice(0, APP_CONFIG.RECENT.MAX_ITEMS)));
     }),
   ];
 

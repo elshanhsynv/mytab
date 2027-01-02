@@ -39,6 +39,12 @@ export interface DashboardSettings {
   userName: string;
 }
 
+export interface RecentlyOpened {
+  enabled: boolean;
+  generation: string;
+  items: BookmarkItem[];
+}
+
 export interface AppState {
   bookmarks: BookmarkItem[];
   favorites: BookmarkItem[];
@@ -47,7 +53,7 @@ export interface AppState {
   searchQuery: string;
   activeFolderId: string;
   settings: DashboardSettings;
-  recentlyVisited: BookmarkItem[];
+  recentlyOpened: RecentlyOpened;
 }
 
 export type StateKey = keyof AppState;

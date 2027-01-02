@@ -17,13 +17,15 @@ export type MaybePromise<T> = T | Promise<T>;
 
 export type SettingsModalOptions = {
     settings: DashboardSettings;
-    onSave: (settings: DashboardSettings) => MaybePromise<void>;
+    recentlyOpenedEnabled: boolean;
+    onSave: (settings: DashboardSettings, recentlyOpenedEnabled?: boolean) => MaybePromise<void>;
     /** Called with the form's current values whenever a field changes. */
     onPreview?: (settings: DashboardSettings) => void;
     /** Called when the modal closes without saving, to undo the preview. */
     onCancel?: () => void;
     onExport: () => MaybePromise<void>;
     onImport: (file: File) => MaybePromise<void>;
+    onClearRecentlyOpened: () => MaybePromise<void>;
 };
 
 type SelectOption<T extends string = string> = {
@@ -353,7 +355,7 @@ function wallpaperCards(
     </div>`;
 }
 
-function buildDashboardSection(draft: DashboardSettings): string {
+function buildDashboardSection(draft: DashboardSettings, recentlyOpenedEnabled: boolean): string {
     return `
     <section data-panel="dashboard" class="${styles.panelSection}">
       <h3 class="${styles.sectionHeading}">Dashboard layout</h3>
@@ -375,7 +377,9 @@ function buildDashboardSection(draft: DashboardSettings): string {
           ${toggleRow("showClock", "Show clock", "Display the current time on your dashboard.", draft.showClock)}
           ${toggleRow("showSearch", "Show search bar", "Display the search bar on your dashboard.", draft.showSearch)}
           ${toggleRow("googleAutocomplete", "Google autocomplete", "Send what you type to Google for web suggestions with any search engine.", draft.googleAutocomplete)}
+          ${toggleRow("recentlyOpened", "Recently opened", "Show up to eight saved links you open in My Tab. Turning this off clears the list.", recentlyOpenedEnabled)}
         </div>
+        <button class="${styles.secondary} w-fit" type="button" data-clear-recently-opened>Clear recently opened</button>
 
         <label class="${styles.field}" data-username-field ${draft.showGreeting ? "" : "hidden"}>
           <span class="${styles.label}">Your name</span>
@@ -431,7 +435,7 @@ function buildAboutSection(): string {
     </section>`;
 }
 
-function buildHTML(draft: DashboardSettings): string {
+function buildHTML(draft: DashboardSettings, recentlyOpenedEnabled: boolean): string {
     const navItemsHtml = SECTIONS.map((section, index) =>
         navItem(section, index === 0),
     ).join("");
@@ -459,7 +463,7 @@ function buildHTML(draft: DashboardSettings): string {
         </div>
 
         <div class="${styles.body}">
-          ${buildDashboardSection(draft)}
+          ${buildDashboardSection(draft, recentlyOpenedEnabled)}
           ${buildAppearanceSection(draft)}
           ${buildAboutSection()}
         </div>
@@ -908,7 +912,7 @@ export function showSettingsModal(options: SettingsModalOptions): void {
 
     const overlay = document.createElement("div");
     overlay.className = styles.overlay;
-    overlay.innerHTML = buildHTML(draft);
+    overlay.innerHTML = buildHTML(draft, options.recentlyOpenedEnabled);
 
     const form = overlay.querySelector<HTMLFormElement>("form");
     if (!form) return;
@@ -971,6 +975,12 @@ export function showSettingsModal(options: SettingsModalOptions): void {
         { signal: controller.signal },
     );
 
+    overlay.querySelector("[data-clear-recently-opened]")?.addEventListener(
+        "click",
+        () => runSafely(options.onClearRecentlyOpened, "Clear recently opened"),
+        { signal: controller.signal },
+    );
+
     overlay.querySelector<HTMLElement>("[data-export]")?.addEventListener(
         "click",
         () => {
@@ -1026,8 +1036,12 @@ export function showSettingsModal(options: SettingsModalOptions): void {
         (event) => {
             event.preventDefault();
             const settings = readSettingsFromForm(form, draft);
+            const recentlyOpened = getFormBoolean(new FormData(form), "recentlyOpened");
 
-            void Promise.resolve(options.onSave(settings))
+            void Promise.resolve(options.onSave(
+                settings,
+                recentlyOpened === options.recentlyOpenedEnabled ? undefined : recentlyOpened,
+            ))
                 .then(() => close({ keepChanges: true }))
                 .catch((error: unknown) => {
                     console.error("Save settings failed.", error);

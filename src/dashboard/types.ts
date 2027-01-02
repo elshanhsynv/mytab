@@ -9,7 +9,6 @@ export type StartupData = {
   settings: DashboardSettings;
   favorites: BookmarkItem[];
   pinnedIds: string[];
-  recentlyVisited: BookmarkItem[];
   legacyWallpaperUrl: string;
 };
 

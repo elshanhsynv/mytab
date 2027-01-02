@@ -1,10 +1,10 @@
-import { APP_CONFIG } from "../config";
 import { state } from "../core/state";
 import {
   showFavoriteModal,
   type FavoriteFormValues,
 } from "../components/favorite-modal";
 import { bookmarkService } from "../services/bookmarks";
+import { getRecentPosition, recordRecentlyOpened, removeRecentlyOpened, restoreRecentlyOpened, type RecentPosition } from "../services/recently-opened";
 import type { AppState, BookmarkItem, Folder } from "../types";
 import { getFolderIndex } from "../utils/bookmark-folders";
 import {
@@ -15,7 +15,6 @@ import {
   normalizeFavoriteUrl,
   sanitizeFavorites,
   sanitizeSettings,
-  sanitizeStoredItems,
 } from "../utils/dashboard-data";
 import { showToast } from "./toast";
 import type { ContextAction } from "./types";
@@ -30,6 +29,7 @@ export async function handleContextAction(
   try {
     switch (action) {
       case "open-new-tab":
+        void recordRecentlyOpened(bookmark);
         window.open(bookmark.url, "_blank", "noopener,noreferrer");
         return;
       case "pin":
@@ -59,14 +59,6 @@ export function findDashboardItem(id: string): BookmarkItem | undefined {
   const bookmark = state.get("favorites").find(matches) ?? state.get("bookmarks").find(matches);
   if (!bookmark) return undefined;
   return { ...bookmark, pinned: state.get("pinnedIds").includes(bookmark.id) };
-}
-
-export function addRecent(bookmark: BookmarkItem): void {
-  const recent = [
-    bookmark,
-    ...state.get("recentlyVisited").filter((item) => item.id !== bookmark.id),
-  ];
-  state.set("recentlyVisited", recent.slice(0, APP_CONFIG.RECENT.MAX_ITEMS));
 }
 
 export function addFavorite(values: FavoriteFormValues): void {
@@ -152,12 +144,11 @@ export function reorderBookmarks(sourceId: string, targetId: string): void {
 export function exportSettings(): void {
   const payload: Pick<
     AppState,
-    "settings" | "favorites" | "pinnedIds" | "recentlyVisited"
+    "settings" | "favorites" | "pinnedIds"
   > = {
     settings: getExportableSettings(state.get("settings")),
     favorites: state.get("favorites"),
     pinnedIds: state.get("pinnedIds"),
-    recentlyVisited: state.get("recentlyVisited"),
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: "application/json",
@@ -188,8 +179,6 @@ export async function importSettings(file: File): Promise<void> {
     state.set("favorites", sanitizeFavorites(data.favorites));
   if (Array.isArray(data.pinnedIds))
     state.set("pinnedIds", data.pinnedIds.filter(isString));
-  if (Array.isArray(data.recentlyVisited))
-    state.set("recentlyVisited", sanitizeStoredItems(data.recentlyVisited));
   showToast("Settings imported");
 }
 
@@ -325,9 +314,7 @@ function nextOrder(parentId: string | undefined): number {
  */
 async function deleteDashboardItem(bookmark: BookmarkItem): Promise<void> {
   const wasPinned = state.get("pinnedIds").includes(bookmark.id);
-  const recentIndex = state
-    .get("recentlyVisited")
-    .findIndex((item) => item.id === bookmark.id);
+  const recentPosition = getRecentPosition(bookmark.id);
 
   if (bookmark.source === "favorite") {
     const index = state
@@ -342,7 +329,7 @@ async function deleteDashboardItem(bookmark: BookmarkItem): Promise<void> {
         label: "Undo",
         onClick: () => {
           state.set("favorites", insertAt(state.get("favorites"), index, favorite));
-          restoreExtras(favorite, wasPinned, recentIndex);
+          restoreExtras(favorite, wasPinned, recentPosition);
           showToast("Favorite restored");
         },
       },
@@ -358,7 +345,7 @@ async function deleteDashboardItem(bookmark: BookmarkItem): Promise<void> {
   showToast("Bookmark removed", {
     action: {
       label: "Undo",
-      onClick: () => void restoreBookmark(original, wasPinned, recentIndex),
+      onClick: () => void restoreBookmark(original, wasPinned, recentPosition),
     },
   });
 }
@@ -371,13 +358,13 @@ async function deleteDashboardItem(bookmark: BookmarkItem): Promise<void> {
 async function restoreBookmark(
   original: BookmarkItem,
   wasPinned: boolean,
-  recentIndex: number,
+  recentPosition: RecentPosition | undefined,
 ): Promise<void> {
   try {
     const id = await bookmarkService.createBookmark(original);
     const restored = { ...original, id };
     insertBookmark(restored);
-    restoreExtras(restored, wasPinned, recentIndex);
+    restoreExtras(restored, wasPinned, recentPosition);
     showToast("Bookmark restored");
   } catch (error) {
     console.error("Failed to restore bookmark.", error);
@@ -389,22 +376,13 @@ async function restoreBookmark(
 function restoreExtras(
   item: BookmarkItem,
   wasPinned: boolean,
-  recentIndex: number,
+  recentPosition: RecentPosition | undefined,
 ): void {
   if (wasPinned && !state.get("pinnedIds").includes(item.id)) {
     state.set("pinnedIds", [...state.get("pinnedIds"), item.id]);
   }
 
-  const recent = state.get("recentlyVisited");
-  if (recentIndex >= 0 && !recent.some((entry) => entry.id === item.id)) {
-    state.set(
-      "recentlyVisited",
-      insertAt(recent, recentIndex, { ...item, pinned: undefined }).slice(
-        0,
-        APP_CONFIG.RECENT.MAX_ITEMS,
-      ),
-    );
-  }
+  if (recentPosition) restoreRecentlyOpened(item, recentPosition);
 }
 
 /**
@@ -484,10 +462,7 @@ function removeFavorite(id: string): void {
     "pinnedIds",
     state.get("pinnedIds").filter((pinnedId) => pinnedId !== id),
   );
-  state.set(
-    "recentlyVisited",
-    state.get("recentlyVisited").filter((item) => item.id !== id),
-  );
+  removeRecentlyOpened([id]);
 }
 
 function removeBookmark(id: string): void {
@@ -497,10 +472,7 @@ function removeBookmark(id: string): void {
     "pinnedIds",
     state.get("pinnedIds").filter((pinnedId) => pinnedId !== id),
   );
-  state.set(
-    "recentlyVisited",
-    state.get("recentlyVisited").filter((item) => item.id !== id),
-  );
+  removeRecentlyOpened([id]);
 }
 
 function reorderFavorites(sourceId: string, targetId: string): void {

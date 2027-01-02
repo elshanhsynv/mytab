@@ -10,7 +10,7 @@ class StateManager {
     searchQuery: "",
     activeFolderId: "",
     settings: { ...APP_CONFIG.DEFAULTS.settings },
-    recentlyVisited: [],
+    recentlyOpened: { enabled: false, generation: "", items: [] },
   };
 
   private listeners = new Map<StateKey, Set<StateListener>>();

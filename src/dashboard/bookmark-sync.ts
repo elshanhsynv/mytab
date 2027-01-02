@@ -1,5 +1,6 @@
 import { state } from '../core/state';
 import { bookmarkService } from '../services/bookmarks';
+import { removeRecentlyOpened } from '../services/recently-opened';
 import type { BookmarkItem, Folder } from '../types';
 import { getFolderIndex, getFolderTrail } from '../utils/bookmark-folders';
 import { debounce } from '../utils/debounce';
@@ -62,7 +63,7 @@ function applyBrowserBookmarks(
 ): void {
   // Track only IDs that need checking, even for a very large bookmark tree.
   const pins = state.get('pinnedIds');
-  const recent = state.get('recentlyVisited');
+  const recent = state.get('recentlyOpened').items;
   const missing = new Set(pins);
   for (const item of recent) {
     if (item.source === 'bookmark') missing.add(item.id);
@@ -72,13 +73,13 @@ function applyBrowserBookmarks(
   }
 
   // Favorites can keep a pin alive, but never a deleted browser visit.
-  const keptRecent = recent.filter((item) => item.source !== 'bookmark' || !missing.has(item.id));
+  const removedRecent = recent.filter((item) => item.source === 'bookmark' && missing.has(item.id));
   if (missing.size && pins.length) {
     for (const favorite of state.get('favorites')) missing.delete(favorite.id);
     const keptPins = pins.filter((id) => !missing.has(id));
     if (keptPins.length !== pins.length) state.set('pinnedIds', keptPins);
   }
-  if (keptRecent.length !== recent.length) state.set('recentlyVisited', keptRecent);
+  removeRecentlyOpened(removedRecent.map((item) => item.id));
 
   // If Chrome removed the open folder, return to the nearest surviving ancestor.
   const activeFolderId = state.get('activeFolderId');
