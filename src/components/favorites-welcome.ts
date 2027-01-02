@@ -18,7 +18,7 @@ const styles = {
  * Shown instead of an empty Favorites grid, so a new user sees what the view
  * is for and can reach the bookmarks they already have.
  */
-export function createFavoritesWelcome(): HTMLElement {
+export function createFavoritesWelcome(groupName?: string): HTMLElement {
   const panel = document.createElement("div");
   panel.className = styles.panel;
 
@@ -28,11 +28,13 @@ export function createFavoritesWelcome(): HTMLElement {
 
   const title = document.createElement("h2");
   title.className = styles.title;
-  title.textContent = "Add your first favorite";
+  title.textContent = groupName ? `No favorites in ${groupName}` : "Add your first favorite";
 
   const text = document.createElement("p");
   text.className = styles.text;
-  text.textContent = "Add the sites you use most as favorites.";
+  text.textContent = groupName
+    ? "Add a link here or edit an existing favorite to move it into this group."
+    : "Add the sites you use most as favorites.";
 
   const actions = document.createElement("div");
   actions.className = styles.actions;

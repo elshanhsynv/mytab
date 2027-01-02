@@ -2,7 +2,9 @@ import { showContextMenu } from "../components/context-menu";
 import { showFavoriteModal } from "../components/favorite-modal";
 import { delegate } from "../core/events";
 import { state } from "../core/state";
+import { deleteFavoriteGroup, saveFavoriteGroup } from "../services/favorites";
 import { clearRecentlyOpened, recordRecentlyOpened, setRecentlyOpenedEnabled } from "../services/recently-opened";
+import { getFavoriteGroup } from "../utils/favorite-groups";
 import {
   addBookmarkToFolder,
   addBookmarksToFavorites,
@@ -32,26 +34,59 @@ export function bindDashboardEvents(appRoot: HTMLElement, loadBookmarks: () => P
 function bindModalEvents(appRoot: HTMLElement, loadBookmarks: () => Promise<void>): void {
   delegate(appRoot, '[data-action="add-favorite"]', "click", () => {
     showFavoriteModal({
+      favoriteGroups: state.get("favoriteLibrary").groups,
+      favoriteGroupId: state.get("activeFavoriteGroupId") || undefined,
       onSave: (favorite) => addFavorite(favorite),
     });
   });
 
   delegate(appRoot, '[data-action="choose-bookmarks"]', "click", async () => {
+    const group = getFavoriteGroup(state.get("favoriteLibrary").groups, state.get("activeFavoriteGroupId"));
     try {
       const { showBookmarkPicker } = await import("../components/bookmark-picker");
       showBookmarkPicker({
+        groupName: group?.name,
         load: async () => {
           await loadBookmarks();
-          return state.getState();
+          return { bookmarks: state.get("bookmarks"), favorites: state.get("favoriteLibrary").items };
         },
-        onAdd: (bookmarks) => {
-          const count = addBookmarksToFavorites(bookmarks);
+        onAdd: async (bookmarks) => {
+          const count = await addBookmarksToFavorites(bookmarks, group?.id);
           showToast(count === 1 ? "Favorite added" : count > 1 ? `${count} favorites added` : "No new favorites to add");
         },
       });
     } catch (error) {
       console.error("Failed to open the bookmark picker.", error);
       showToast("Couldn't open the bookmark picker");
+    }
+  });
+
+  delegate(appRoot, '[data-action="new-favorite-group"], [data-action="edit-favorite-group"]', "click", async (_event, target) => {
+    const isEditing = target.getAttribute("data-action") === "edit-favorite-group";
+    const group = isEditing
+      ? getFavoriteGroup(state.get("favoriteLibrary").groups, state.get("activeFavoriteGroupId"))
+      : undefined;
+    if (isEditing && !group) return;
+
+    try {
+      const { showFavoriteGroupDialog } = await import("../components/favorite-group-dialog");
+      showFavoriteGroupDialog({
+        group,
+        onSave: async (name) => {
+          const id = await saveFavoriteGroup(name, group?.id);
+          state.set("activeFavoriteGroupId", id);
+          showToast(group ? "Group updated" : "Group created");
+        },
+        onDelete: async () => {
+          if (!group) return;
+          await deleteFavoriteGroup(group.id);
+          state.set("activeFavoriteGroupId", "");
+          showToast("Group deleted");
+        },
+      });
+    } catch (error) {
+      console.error("Failed to open the Favorites group dialog.", error);
+      showToast("Couldn't open the Favorites group dialog");
     }
   });
 
@@ -150,6 +185,9 @@ async function openSettings(): Promise<void> {
 }
 
 function bindNavigationEvents(appRoot: HTMLElement): void {
+  delegate(appRoot, "[data-favorite-group-switch]", "change", (_event, target) => {
+    if (target instanceof HTMLSelectElement) state.set("activeFavoriteGroupId", target.value);
+  });
   delegate(appRoot, "[data-view]", "click", (_event, target) => {
     const view = getDatasetValue(target, "view");
     if (!isDashboardView(view)) return;

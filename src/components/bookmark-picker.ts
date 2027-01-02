@@ -5,13 +5,14 @@ import { getPageWindow } from "../utils/pagination";
 
 interface BookmarkPickerOptions {
   load: () => Promise<{ bookmarks: readonly BookmarkItem[]; favorites: readonly BookmarkItem[] }>;
-  onAdd: (bookmarks: BookmarkItem[]) => void;
+  groupName?: string;
+  onAdd: (bookmarks: BookmarkItem[]) => Promise<void>;
 }
 
 const PAGE_SIZE = 20;
 const CHOOSE_BUTTON = '[data-action="choose-bookmarks"]';
 
-export function showBookmarkPicker({ load, onAdd }: BookmarkPickerOptions): void {
+export function showBookmarkPicker({ load, groupName, onAdd }: BookmarkPickerOptions): void {
   if (document.querySelector("dialog[data-bookmark-picker][open]")) return;
 
   const dialog = document.createElement("dialog");
@@ -21,11 +22,13 @@ export function showBookmarkPicker({ load, onAdd }: BookmarkPickerOptions): void
   dialog.innerHTML = `
     <form class="flex max-h-[85dvh] flex-col gap-3 p-4 sm:p-5">
       <h2 id="bookmark-picker-title" class="text-lg font-semibold">Choose from bookmarks</h2>
+      <p data-picker-destination class="text-sm text-white/70" hidden></p>
       <label class="grid gap-1.5 text-sm font-medium">
         Find bookmarks
         <input type="search" autofocus class="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 focus-visible:outline-2 focus-visible:outline-violet-300" />
       </label>
       <p data-results-status role="status" class="text-sm text-white/70">Loading bookmarks…</p>
+      <p data-picker-error role="alert" class="text-sm text-red-300" hidden></p>
       <ul class="min-h-0 overflow-y-auto rounded-xl" aria-label="Matching bookmarks"></ul>
       <div data-page-controls hidden class="flex items-center justify-between gap-2 text-sm">
         <button type="button" data-previous class="rounded-lg px-2 py-1 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-violet-300 disabled:opacity-40">Previous</button>
@@ -40,6 +43,13 @@ export function showBookmarkPicker({ load, onAdd }: BookmarkPickerOptions): void
     </form>`;
 
   const form = dialog.querySelector<HTMLFormElement>("form")!;
+  const destination = form.querySelector<HTMLElement>("[data-picker-destination]")!;
+  const error = form.querySelector<HTMLElement>("[data-picker-error]")!;
+  const cancel = form.querySelector<HTMLButtonElement>("[data-cancel]")!;
+  if (groupName) {
+    destination.textContent = `Add to ${groupName}`;
+    destination.hidden = false;
+  }
   const query = form.querySelector<HTMLInputElement>("input")!;
   const list = form.querySelector<HTMLUListElement>("ul")!;
   const status = form.querySelector<HTMLElement>("[data-results-status]")!;
@@ -54,6 +64,7 @@ export function showBookmarkPicker({ load, onAdd }: BookmarkPickerOptions): void
   let available: BookmarkItem[] = [];
   let matches: BookmarkItem[] = [];
   let currentPage = 0;
+  let saving = false;
 
   const renderPage = (requestedPage: number): void => {
     const page = getPageWindow(matches.length, PAGE_SIZE, requestedPage);
@@ -65,7 +76,7 @@ export function showBookmarkPicker({ load, onAdd }: BookmarkPickerOptions): void
         if (checked) selected.set(bookmark.url, bookmark);
         else selected.delete(bookmark.url);
         count.textContent = selected.size ? `${selected.size} selected` : "";
-        add.disabled = selected.size === 0;
+        add.disabled = saving || selected.size === 0;
       },
     )));
     list.scrollTop = 0;
@@ -96,7 +107,7 @@ export function showBookmarkPicker({ load, onAdd }: BookmarkPickerOptions): void
     event.stopPropagation();
     if (event.key === "Escape" && !event.isComposing) {
       event.preventDefault();
-      dialog.close();
+      if (!saving) dialog.close();
     }
   });
   previous.addEventListener("click", () => {
@@ -107,12 +118,25 @@ export function showBookmarkPicker({ load, onAdd }: BookmarkPickerOptions): void
     renderPage(currentPage + 1);
     if (next.disabled) previous.focus();
   });
-  form.querySelector("[data-cancel]")!.addEventListener("click", () => dialog.close());
-  form.addEventListener("submit", (event) => {
+  cancel.addEventListener("click", () => dialog.close());
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (selected.size === 0) return;
-    onAdd([...selected.values()]);
-    dialog.close();
+    if (saving || selected.size === 0) return;
+    saving = true;
+    add.disabled = true;
+    cancel.disabled = true;
+    error.hidden = true;
+    try {
+      await onAdd([...selected.values()]);
+      dialog.close();
+    } catch (reason) {
+      error.textContent = reason instanceof Error ? reason.message : "Couldn't add the selected bookmarks.";
+      error.hidden = false;
+    } finally {
+      saving = false;
+      add.disabled = selected.size === 0;
+      cancel.disabled = false;
+    }
   });
   dialog.addEventListener("close", () => {
     dialog.remove();

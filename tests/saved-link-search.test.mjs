@@ -6,6 +6,13 @@ function bookmark(title, url, folderPath) {
   return { id: url, source: 'bookmark', title, url, folderPath };
 }
 
+test('finds a favorite by its group name and labels the result', () => {
+  const favorite = { ...bookmark('Inbox', 'https://mail.example/'), source: 'favorite', favoriteGroupId: 'work' };
+  const groups = [{ id: 'work', name: 'Work projects' }];
+  assert.equal(findSavedLinks('projects inbox', [favorite], [], null, groups)[0].detail,
+    'Favorite · Work projects · mail.example');
+});
+
 test('ranks title and domain matches across both sources', () => {
   const favorite = { ...bookmark('Project docs', 'https://work.example/docs'), source: 'favorite' };
   const bookmarks = [

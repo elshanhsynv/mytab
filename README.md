@@ -9,10 +9,11 @@ My Tab is a fast, customizable Chrome new-tab extension built with TypeScript, v
 - **Search** Favorites and Chrome bookmarks from any dashboard view. The same field opens addresses, searches the web with Google, Bing, DuckDuckGo or Brave, and filters the visible tiles. Google autocomplete is available in Settings.
 - **Recently opened** is optional. Enable it in Settings to reopen up to eight saved links from the empty search box. The list stays on this device and is excluded from backups. Clear it in Settings, or turn the feature off to clear it and stop recording.
 - **Favorites**: your own shortcuts. Add links by hand or use **Choose from bookmarks** to search and add several Chrome bookmarks at once. Edit, pin, reorder by dragging, and remove favorites with Undo.
+- **Favorites groups**: create named groups for your shortcuts and switch between them or **All favorites**. Add links directly to a group or change a link’s group when editing it. Deleting a group ungroups its favorites.
 - **Browser bookmarks** in a grid or in Chrome’s nested folder hierarchy. Browse subfolders and bookmarks together, jump to an ancestor with breadcrumbs, and see full paths in search and when moving a bookmark. Create bookmarks and folders, reorder, edit, and remove bookmarks with Undo. Changes are saved to Chrome.
 - **Paging** with dots, the mouse, or the keyboard.
 - **Customization**: 7 built-in wallpapers or your own (URL or upload), a 12/24-hour clock, a greeting, grid size (up to 5 rows and 4–8 columns), and tile density.
-- **Backup**: export and import your settings and favorites as a JSON file.
+- **Backup**: export and import your settings, favorites, and Favorites groups as a JSON file.
 
 ### Keyboard shortcuts
 

@@ -16,24 +16,14 @@ export async function initRecentlyOpened(): Promise<void> {
     changed = true;
     state.set('recentlyOpened', readHistory(value));
   };
-  if (isExtension) {
-    chrome?.storage?.onChanged.addListener((changes, area) => {
-      if (area === 'local' && key in changes) receive(changes[key].newValue);
-    });
-  } else {
-    window.addEventListener('storage', (event) => {
-      if (event.key === key || event.key === null) {
-        void storage.get(key, null).then(receive);
-      }
-    });
-  }
+  storage.watch(key, receive);
 
   try {
     const saved = await storage.get<unknown>(key, null);
     if (!changed) receive(saved);
     if (Array.isArray(saved)) {
       // The old array was collected before users could opt in.
-      await withHistoryLock(async () => {
+      await storage.withLock(key, async () => {
         if (Array.isArray(await storage.get(key, null))) await storage.remove(key);
       });
     }
@@ -101,7 +91,8 @@ function readHistory(value: unknown): RecentlyOpened {
 }
 
 function changeHistory(update: (current: RecentlyOpened) => RecentlyOpened): Promise<void> {
-  return withHistoryLock(async () => {
+  // Checking consent and writing under the same lock protects cross-tab clears and opt-outs.
+  return storage.withLock(key, async () => {
     const current = readHistory(await storage.get(key, null));
     const next = update(current);
     if (next !== current) await storage.set(key, next);
@@ -111,10 +102,4 @@ function changeHistory(update: (current: RecentlyOpened) => RecentlyOpened): Pro
 
 function safelyChange(update: (current: RecentlyOpened) => RecentlyOpened): Promise<void> {
   return changeHistory(update).catch((error: unknown) => console.error('Could not update Recently opened.', error));
-}
-
-function withHistoryLock(operation: () => Promise<void>): Promise<void> {
-  // Read and update under the same lock so a second dashboard can't overwrite
-  // a clear, an opt-out, or an open recorded by another tab.
-  return navigator.locks ? navigator.locks.request(key, operation) : operation();
 }

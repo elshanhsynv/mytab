@@ -44,4 +44,20 @@ async function clear(): Promise<void> {
   }
 }
 
-export const storage = { get, set, remove, clear };
+function watch(key: string, receive: (value: unknown) => void): void {
+  if (isExtension) {
+    chrome?.storage?.onChanged.addListener((changes, area) => {
+      if (area === 'local' && key in changes) receive(changes[key].newValue);
+    });
+  } else {
+    window.addEventListener('storage', (event) => {
+      if (event.key === key || event.key === null) void get(key, null).then(receive);
+    });
+  }
+}
+
+function withLock<T>(key: string, operation: () => Promise<T>): Promise<T> {
+  return navigator.locks ? navigator.locks.request(key, operation) : operation();
+}
+
+export const storage = { get, set, remove, clear, watch, withLock };
